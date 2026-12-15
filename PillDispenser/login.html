@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareBot sign in</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#F4F2EA;--surface:#fff;--ink:#17241E;--muted:#58655E;--line:#D6DACF;--green:#1E4D3B;--gold:#C9A227;--warn:#B23A2E}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1A15;--surface:#16251E;--ink:#E7ECE8;--muted:#A2B0A7;--line:#2B3E34;--green:#2F6B53;--gold:#D6B23E;--warn:#F08A7A;color-scheme:dark}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,sans-serif;padding:16px}
+form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(360px,100%);display:grid;gap:14px}
+h1{margin:0;font-size:1.5rem}
+p{margin:0;color:var(--muted)}
+input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:700;padding:12px;border-radius:10px;border:0;background:var(--green);color:#fff;cursor:pointer}
+.err{color:var(--warn);font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--gold);width:48px}
+</style>
+</head>
+<body>
+<form method="post" action="/login">
+  <div class="bar"></div>
+  <h1>CareBot</h1>
+  <p>Pill Station · caregiver sign in</p>
+  <p class="err" id="err" hidden>Wrong password. Try again.</p>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+  <button type="submit">Sign in</button>
+</form>
+<script>if (location.search.indexOf("bad=1") >= 0) document.getElementById("err").hidden = false;</script>
+</body>
+</html>

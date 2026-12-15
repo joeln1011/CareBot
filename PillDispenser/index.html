@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CareBot Pill Station</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#F4F2EA;--surface:#FFFFFF;--well:#ECEEE6;--ink:#17241E;--muted:#58655E;--line:#D6DACF;--green:#1E4D3B;--green-soft:#E3ECE5;--gold:#C9A227;--gold-ink:#7E6410;--gold-soft:#F6EED3;--ok:#2C7A50;--ok-soft:#DDF0E3;--warn:#B23A2E;--warn-soft:#F8E1DD;--info:#2E5E8C;--info-soft:#E0EAF4;--lcd:#10261D;--lcd-ink:#F2F0E6}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1A15;--surface:#16251E;--well:#1C2E25;--ink:#E7ECE8;--muted:#A2B0A7;--line:#2B3E34;--green:#3D8466;--green-soft:#1D3329;--gold:#D6B23E;--gold-ink:#E3C462;--gold-soft:#332B12;--ok:#62C08C;--ok-soft:#173326;--warn:#F08A7A;--warn-soft:#3A1F1B;--info:#86B3E0;--info-soft:#1A2B3B;--lcd:#081510;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+h1,h2,h3,p{margin:0}h2{font-size:1.15rem}h3{font-size:1rem}
+.wrap{max-width:1240px;margin:0 auto;padding:16px 16px 48px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.35rem;font-weight:700}
+.brand i{width:30px;height:30px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+.brand i::after{content:"";width:12px;height:12px;border-radius:50%;border:3px solid var(--gold)}
+.who{color:var(--muted)}.who b{color:var(--ink)}
+.right{margin-left:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);display:inline-block;margin-right:6px}.dot.on{background:var(--ok)}
+.badge{font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 10px;background:var(--gold-soft);color:var(--gold-ink)}
+.alerts{display:grid;gap:8px;margin-bottom:14px}
+.alert{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--warn-soft);border-left:4px solid var(--warn)}
+.alert.k-supply,.alert.k-clock{background:var(--gold-soft);border-left-color:var(--gold)}
+.alert p{flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media (max-width:920px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.panel-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.panel-head .meta{color:var(--muted);font-size:.875rem;margin-left:auto}
+.state{font-size:1.4rem;font-weight:700}.state.bad{color:var(--warn)}
+.detail{color:var(--muted);margin-top:2px;min-height:1.5em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;min-height:42px;font-weight:700}
+.btn:hover{border-color:var(--green)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.stop{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn.quiet{background:none}
+.btn.small{min-height:34px;padding:4px 10px;font-size:.875rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btns{margin-top:14px}
+.lcd-row{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.lcd{width:168px;height:88px;border-radius:8px;background:var(--lcd);color:var(--lcd-ink);padding:12px 10px 6px;font-size:.78rem;line-height:1.3;border:3px solid #2A2F2C;position:relative;flex:none;overflow:hidden}
+.lcd b{display:block;font-size:1.05rem}
+.lcd::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--gold)}
+.lcd.ok::before{background:#3E9B6B}.lcd.warn::before{background:#D64545}
+.lcd-cap{font-size:.8rem;color:var(--muted);flex:1;min-width:120px}
+.wheels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.wheel{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;justify-items:center;text-align:center}
+.wheel svg{width:100%;max-width:110px;height:auto}
+.wheel .nm{font-weight:700;font-size:.9rem;line-height:1.2}
+.checks{display:grid;gap:4px;margin-top:12px;font-size:.9rem}
+.check{display:flex;gap:8px;align-items:center}
+.check i{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:.7rem;font-weight:700;background:var(--well);color:var(--muted)}
+.check.pass i{background:var(--ok);color:#fff}.check.fail i{background:var(--warn);color:#fff}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px -4px 14px;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:none;padding:10px 12px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+.dose{display:grid;grid-template-columns:72px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.dose:first-child{border-top:0;padding-top:4px}
+.dose .t{font-size:1.25rem;font-weight:700}.dose .t small{display:block;font-size:.8rem;font-weight:400;color:var(--muted)}
+.dose-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.meds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{display:inline-flex;gap:6px;align-items:center;font-size:.875rem;border:1px solid var(--line);border-radius:999px;padding:2px 10px 2px 6px;background:var(--surface)}
+.pill{width:18px;height:10px;border-radius:5px;border:1px solid rgba(0,0,0,.2);display:inline-block;flex:none}
+.tag{font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.tag.given{background:var(--ok-soft);color:var(--ok)}.tag.due{background:var(--gold-soft);color:var(--gold-ink)}
+.tag.missed,.tag.check,.tag.fail,.tag.stopped{background:var(--warn-soft);color:var(--warn)}
+.tag.upcoming{background:var(--well);color:var(--muted)}.tag.test{background:var(--info-soft);color:var(--info)}
+.sub{color:var(--muted);font-size:.875rem}.empty{color:var(--muted);padding:20px 0;text-align:center}
+.med{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.med:first-child{border-top:0}.med .pill{width:26px;height:14px;border-radius:7px;margin-top:4px}
+.low{color:var(--warn);font-weight:700}
+form.card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border-radius:12px;background:var(--well);margin-bottom:14px}
+form.card .full{grid-column:1/-1}
+@media (max-width:520px){form.card{grid-template-columns:1fr}.med{grid-template-columns:auto 1fr}.med .row{grid-column:1/-1}}
+label{display:grid;gap:4px;font-size:.875rem;font-weight:700}
+input[type=text],input[type=number],input[type=time],select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);font-weight:400;min-width:0;width:100%}
+.inline{display:flex;gap:14px;flex-wrap:wrap;font-weight:400}
+.inline label{display:flex;align-items:center;gap:6px;font-weight:400}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line)}
+.swatches button[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.err{color:var(--warn);font-weight:700;font-size:.9rem}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;max-width:min(560px,calc(100% - 32px));z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}.toast.bad{background:var(--warn);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><i aria-hidden="true"></i>CareBot</div>
+    <p class="who" id="who"></p>
+    <div class="right">
+      <span class="badge" id="modeBadge" hidden>Test mode</span>
+      <span><span class="dot" id="live"></span><span id="clock"></span></span>
+      <form method="post" action="/logout" id="logout" hidden><button class="btn small quiet">Sign out</button></form>
+    </div>
+  </header>
+
+  <div class="alerts" id="alerts" aria-live="polite"></div>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="stTitle">
+      <div class="panel-head"><h2 id="stTitle">Pill Station</h2><span class="meta" id="robotMeta"></span></div>
+      <p class="state" id="state">Connecting…</p>
+      <p class="detail" id="detail"></p>
+      <div class="row btns">
+        <button class="btn primary" id="bDose">Give dose now</button>
+        <button class="btn" id="bStart">Start auto</button>
+        <button class="btn stop" id="bStop">Stop</button>
+      </div>
+      <div class="lcd-row">
+        <div class="lcd" id="lcd" aria-label="Station screen"></div>
+        <p class="lcd-cap">Station screen, live. The switch on the station starts and stops auto mode; BOOT gives one dose.</p>
+      </div>
+      <div class="wheels" id="wheels"></div>
+      <div class="checks" id="checks"></div>
+    </section>
+
+    <section class="panel" aria-label="Caregiver tasks">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="today" aria-selected="true">Today</button>
+        <button role="tab" data-tab="meds" aria-selected="false">Medications</button>
+        <button role="tab" data-tab="history" aria-selected="false">History</button>
+        <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+      </div>
+
+      <div data-pane="today" id="today"></div>
+
+      <div data-pane="meds" hidden>
+        <div class="row" style="margin-bottom:12px"><button class="btn primary" id="bNewMed">Add medication</button><span class="sub">One medication per wheel, up to 3.</span></div>
+        <form class="card" id="medForm" hidden>
+          <label class="full">Name<input type="text" id="mName" maxlength="24" required placeholder="Donepezil"></label>
+          <label>Strength<input type="text" id="mStrength" maxlength="16" placeholder="10 mg"></label>
+          <label>Wheel<select id="mWheel"><option value="1">Wheel 1</option><option value="2">Wheel 2</option><option value="3">Wheel 3</option></select></label>
+          <label>Pills per dose<input type="number" id="mPills" min="1" max="4" value="1"></label>
+          <label>Doses left in the wheel<input type="number" id="mLeft" min="0" max="7" value="7"></label>
+          <div class="full"><label>When</label>
+            <div class="inline"><label><input type="checkbox" id="mAM"> Morning</label><label><input type="checkbox" id="mPM"> Evening</label><label><input type="checkbox" id="mFood"> Take with food</label></div>
+          </div>
+          <label>Warn when doses left is<input type="number" id="mRefill" min="0" max="7" value="2"></label>
+          <div><label>Color in the app</label><div class="swatches" id="mColors"></div></div>
+          <label class="full">Notes<input type="text" id="mNotes" maxlength="60" placeholder="Optional"></label>
+          <p class="err full" id="medErr"></p>
+          <div class="row full"><button class="btn primary" type="submit">Save</button><button class="btn quiet" type="button" id="mCancel">Cancel</button><button class="btn quiet" type="button" id="mDelete" style="margin-left:auto;color:var(--warn)" hidden>Delete</button></div>
+        </form>
+        <div id="medList"></div>
+      </div>
+
+      <div data-pane="history" hidden>
+        <p class="sub" style="margin-bottom:10px">The last 40 doses, with the break-beam pill check.</p>
+        <div class="table-wrap" id="history"></div>
+      </div>
+
+      <div data-pane="settings" hidden>
+        <form class="card" id="setForm">
+          <label class="full">Patient's name<input type="text" id="sName" maxlength="24"></label>
+          <label>Morning dose<input type="time" id="sAM"></label>
+          <label>Evening dose<input type="time" id="sPM"></label>
+          <label>Time zone (hours from UTC)<input type="number" id="sTz" min="-12" max="14" step="0.5"></label>
+          <div class="full"><label>Auto mode gives doses</label>
+            <div class="inline"><label><input type="radio" name="mode" id="sSched"> At the dose times (normal)</label><label><input type="radio" name="mode" id="sTest"> Every few seconds (test)</label></div>
+          </div>
+          <label>Test mode: seconds between doses<input type="number" id="sInt" min="5"></label>
+          <p class="err full" id="setErr"></p>
+          <div class="row full"><button class="btn primary">Save settings</button></div>
+        </form>
+        <p class="sub">Safety rules always on: a scheduled dose is given at most once a day, and only up to 60 minutes after its time. A failed pill count shows CHECK PILLS here and on the station.</p>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const HALF = {AM: "Morning", PM: "Evening"};
+const STATUS = {given: "Given", check: "Check pills", fail: "Failed", stopped: "Stopped", due: "Due now", missed: "Missed", upcoming: "Upcoming"};
+let S = null, last = {}, editing = null, color = null, clockSent = false;
+
+function toast(msg, bad) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = "toast", bad ? 5000 : 2500);
+}
+async function api(method, url, data) {
+  const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: data ? JSON.stringify(data) : undefined});
+  if (r.status === 401) { location.href = "/login"; return; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong.");
+  return j;
+}
+async function act(method, url, data, okMsg) {
+  try { const j = await api(method, url, data); if (okMsg) toast(okMsg); await refresh(); return j; }
+  catch (e) { toast(e.message, true); }
+}
+function changed(k, v) { const j = JSON.stringify(v); if (last[k] === j) return false; last[k] = j; return true; }
+function fmtTime(hhmm) { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; }
+function minutes(hhmm) { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; }
+function medOn(w) { return S.meds.find(m => m.wheel === w); }
+function chips(list) { return list.map(m => `<span class="chip"><span class="pill" style="background:${esc(m.color)}"></span>${m.pills}× ${esc(m.name)} ${esc(m.strength)}</span>`).join(""); }
+
+// ---------- tabs ----------
+function showTab(n) {
+  $$("[role=tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === n));
+  $$("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== n);
+}
+$$("[role=tab]").forEach(b => b.onclick = () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
+if (["today", "meds", "history", "settings"].includes(location.hash.slice(1))) showTab(location.hash.slice(1));
+
+// ---------- render ----------
+function render() {
+  const s = S;
+  $("#who").innerHTML = s.settings.patient ? `Caring for <b>${esc(s.settings.patient)}</b>` : "Pill Station";
+  $("#logout").hidden = !s.password;
+  $("#modeBadge").hidden = s.settings.mode !== "interval";
+  $("#live").className = "dot on";
+  $("#clock").textContent = s.clock ? s.clock.slice(11) : "clock not set";
+  if (changed("alerts", s.alerts)) renderAlerts(s);
+  renderStation(s);
+  if (changed("today", [s.meds, s.given, s.settings, s.today, s.clock && s.clock.slice(0, 15)])) renderToday(s);
+  if (changed("meds", [s.meds, s.low])) renderMeds(s);
+  if (changed("history", s.history)) renderHistory(s);
+  if (changed("settings", s.settings)) fillSettings(s.settings);
+  if (!s.clock_ok && !clockSent) {   // no internet time on the station: give it this phone's clock
+    clockSent = true;
+    api("POST", "/api/clock", {epoch: Math.floor(Date.now() / 1000), tz: -new Date().getTimezoneOffset() / 60}).catch(() => {});
+  }
+}
+
+function renderAlerts(s) {
+  $("#alerts").innerHTML = s.alerts.map(a => `<div class="alert k-${esc(a.kind)}"><p>${esc(a.text)}</p>${a.id ? `<button class="btn small quiet" data-ack="1">Checked it</button>` : ""}</div>`).join("");
+}
+
+function renderStation(s) {
+  const st = $("#state");
+  st.textContent = s.busy ? "Dispensing…" : s.running ? "Auto mode on" : "Stopped";
+  st.className = "state" + (!s.check_ok ? " bad" : "");
+  $("#detail").textContent = s.running || s.settings.mode === "interval" ? s.status : s.status + " (auto mode is off)";
+  $("#robotMeta").textContent = s.robot ? s.robot + (s.robot_note ? " · last: " + s.robot_note : "") : "";
+  $("#bDose").textContent = !s.meds.length || s.settings.mode === "interval" ? "Give dose now" : `Give ${HALF[s.next_half].toLowerCase()} dose now`;
+  $("#bStart").disabled = s.running || s.busy; $("#bStop").disabled = !s.running; $("#bDose").disabled = s.busy;
+  const l = $("#lcd"); l.className = "lcd " + (s.screen[2] || "");
+  l.innerHTML = `<b>${esc(s.screen[0])}</b>${esc(s.screen[1])}`;
+  if (changed("wheels", [s.wheels, s.meds])) {
+    $("#wheels").innerHTML = s.wheels.map((w, i) => {
+      const m = medOn(i + 1);
+      return `<div class="wheel">${wheelSvg(w.slot, s.slots, m)}
+        <div class="nm">${m ? esc(m.name) : "Empty"}</div>
+        <div class="sub">Wheel ${i + 1}${m ? ` · <span class="${m.left <= m.refill_at ? "low" : ""}">${m.left} left</span>` : ""}</div>
+        <button class="btn small quiet" data-turn="${i + 1}" ${s.running || s.busy ? "disabled" : ""}>${s.slots > 1 ? "Turn 1 slot" : "Turn 360°"}</button></div>`;
+    }).join("");
+  }
+  if (changed("checks", [s.wheels, s.check, s.check_ok])) {
+    const rows = s.wheels.map((w, i) => {
+      if (w.count == null) return "";
+      const m = medOn(i + 1), want = m ? m.pills : 1, ok = w.count === want;
+      return `<div class="check ${ok ? "pass" : "fail"}"><i>${ok ? "✓" : "!"}</i>Wheel ${i + 1}${m ? " (" + esc(m.name) + ")" : ""}: ${w.count} of ${want} pills seen by the beam</div>`;
+    }).join("");
+    $("#checks").innerHTML = rows ? `<p class="sub">Last dose pill check</p>` + rows : "";
+  }
+}
+
+function wheelSvg(slot, n, m) {
+  const cx = 50, cy = 50, R = 34, col = m ? m.color : "var(--well)";
+  let o = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="var(--well)" stroke="var(--line)"/>
+    <path d="M42 0 L58 0 L50 10 Z" fill="var(--gold)"/>`;
+  for (let k = 1; k <= n; k++) {
+    const a = -Math.PI / 2 + (k - slot) * 2 * Math.PI / n, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+    o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${m ? col : "var(--surface)"}" opacity="${m ? 0.9 : 1}" stroke="${k === slot ? "var(--gold)" : "var(--green)"}" stroke-width="${k === slot ? 3 : 1}"/>`;
+  }
+  return o + `<circle cx="50" cy="50" r="16" fill="var(--surface)" stroke="var(--line)"/><text x="50" y="55" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${slot || "–"}</text></svg>`;
+}
+
+function renderToday(s) {
+  if (!s.meds.length) { $("#today").innerHTML = `<p class="empty">No medications yet. Add them in the Medications tab. Until then, a dose turns all 3 wheels (handy for testing).</p>`; return; }
+  if (s.settings.mode === "interval") {
+    $("#today").innerHTML = `<div class="dose"><div class="t">Test<small>every ${s.settings.interval} s</small></div><div><div class="dose-head"><span class="tag test">Test mode</span></div><div class="meds">${chips(s.meds)}</div><p class="sub">Auto mode gives all medications every ${s.settings.interval} seconds. Switch to dose times in Settings.</p></div></div>`;
+    return;
+  }
+  const now = s.clock ? minutes(s.clock.slice(11, 16)) : -1;
+  $("#today").innerHTML = ["AM", "PM"].map(h => {
+    const t = s.settings.times[h], list = s.meds.filter(m => m.times.includes(h));
+    let st = "upcoming";
+    if (s.given[h] === s.today && s.today) st = "given";
+    else if (now >= minutes(t) + 60) st = "missed";
+    else if (now >= minutes(t)) st = "due";
+    const info = !list.length ? "No medications at this time." : st === "missed" ? "Not given today. It won't be given late automatically; use Give dose now if it's still safe." : st === "given" ? "Given today." : !s.running ? "Auto mode is off: switch it on, or use Give dose now." : "";
+    return `<div class="dose"><div class="t">${fmtTime(t).split(" ")[0]}<small>${fmtTime(t).split(" ")[1]} · ${HALF[h]}</small></div>
+      <div><div class="dose-head"><span class="tag ${st}">${STATUS[st]}</span></div>
+      <div class="meds">${chips(list)}</div>${info ? `<p class="sub">${info}</p>` : ""}</div></div>`;
+  }).join("");
+}
+
+function renderMeds(s) {
+  if (!s.meds.length) { $("#medList").innerHTML = `<p class="empty">No medications yet.</p>`; return; }
+  $("#medList").innerHTML = [...s.meds].sort((a, b) => a.wheel - b.wheel).map(m => {
+    const low = m.left <= m.refill_at;
+    return `<div class="med"><span class="pill" style="background:${esc(m.color)}"></span>
+      <div><h3>${esc(m.name)} <span class="sub">${esc(m.strength)}</span></h3>
+      <p class="sub">Wheel ${m.wheel} · ${m.pills} pill${m.pills > 1 ? "s" : ""} · ${m.times.map(t => HALF[t]).join(" and ")}${m.food ? " · with food" : ""}</p>
+      <p class="sub ${low ? "low" : ""}">${m.left} of ${s.capacity} doses left in the wheel${low ? " · refill soon" : ""}</p>
+      ${m.notes ? `<p class="sub">${esc(m.notes)}</p>` : ""}</div>
+      <div class="row"><button class="btn small" data-refill="${m.id}">Refilled</button><button class="btn small quiet" data-edit="${m.id}">Edit</button></div></div>`;
+  }).join("");
+}
+
+function renderHistory(s) {
+  if (!s.history.length) { $("#history").innerHTML = `<p class="empty">No doses recorded yet.</p>`; return; }
+  $("#history").innerHTML = `<table><thead><tr><th>When</th><th>Result</th><th>Medications</th><th>By</th></tr></thead><tbody>` +
+    [...s.history].reverse().map(e => `<tr><td><b>${esc(e.at || "clock not set")}</b><br><span class="sub">${e.half ? HALF[e.half] : "Test / all"}</span></td>
+      <td><span class="tag ${esc(e.status)}">${STATUS[e.status] || esc(e.status)}</span><br><span class="sub">${esc(e.note)}</span></td>
+      <td>${esc(e.meds.join(", "))}</td><td>${esc(e.via)}</td></tr>`).join("") + `</tbody></table>`;
+}
+
+// ---------- medication form ----------
+function swatches() { $("#mColors").innerHTML = S.colors.map(c => `<button type="button" style="background:${c}" aria-label="Color ${c}" aria-pressed="${c === color}" data-color="${c}"></button>`).join(""); }
+function openMed(m) {
+  editing = m ? m.id : null;
+  $("#medForm").hidden = false; $("#medErr").textContent = "";
+  const free = [1, 2, 3].find(w => !medOn(w)) || 1;
+  $("#mName").value = m?.name || ""; $("#mStrength").value = m?.strength || "";
+  $("#mWheel").value = m?.wheel || free; $("#mPills").value = m?.pills || 1;
+  $("#mLeft").max = $("#mRefill").max = S.capacity; $("#mLeft").value = m?.left ?? S.capacity; $("#mRefill").value = m?.refill_at ?? 2;
+  $("#mAM").checked = m ? m.times.includes("AM") : true; $("#mPM").checked = m ? m.times.includes("PM") : false;
+  $("#mFood").checked = !!m?.food; $("#mNotes").value = m?.notes || "";
+  color = m?.color || S.colors[(free - 1) % S.colors.length]; swatches();
+  $("#mDelete").hidden = !m; $("#mDelete").dataset.armed = ""; $("#mDelete").textContent = "Delete";
+  $("#mName").focus();
+}
+$("#bNewMed").onclick = () => { if (S.meds.length >= 3) return toast("All 3 wheels are in use. Edit or delete one first.", true); openMed(null); };
+$("#mCancel").onclick = () => { $("#medForm").hidden = true; };
+$("#mColors").onclick = e => { const c = e.target.dataset.color; if (c) { color = c; swatches(); } };
+$("#medForm").onsubmit = async e => {
+  e.preventDefault();
+  const d = {name: $("#mName").value, strength: $("#mStrength").value, wheel: +$("#mWheel").value, pills: +$("#mPills").value,
+    left: +$("#mLeft").value, refill_at: +$("#mRefill").value, times: [$("#mAM").checked && "AM", $("#mPM").checked && "PM"].filter(Boolean),
+    food: $("#mFood").checked, color, notes: $("#mNotes").value};
+  try { await api(editing ? "PUT" : "POST", editing ? `/api/meds/${editing}` : "/api/meds", d); $("#medForm").hidden = true; toast("Medication saved"); refresh(); }
+  catch (err) { $("#medErr").textContent = err.message; }
+};
+$("#mDelete").onclick = async () => {
+  const b = $("#mDelete");
+  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Press again to delete"; return; }
+  await act("DELETE", `/api/meds/${editing}`, null, "Medication deleted"); $("#medForm").hidden = true;
+};
+
+// ---------- settings ----------
+function fillSettings(st) {
+  if ($("#setForm").contains(document.activeElement)) return;
+  $("#sName").value = st.patient; $("#sAM").value = st.times.AM; $("#sPM").value = st.times.PM; $("#sTz").value = st.tz;
+  $("#sSched").checked = st.mode === "schedule"; $("#sTest").checked = st.mode === "interval"; $("#sInt").value = st.interval;
+}
+$("#setForm").onsubmit = async e => {
+  e.preventDefault(); $("#setErr").textContent = "";
+  try {
+    await api("PUT", "/api/settings", {patient: $("#sName").value, times: {AM: $("#sAM").value, PM: $("#sPM").value}, tz: +$("#sTz").value,
+      mode: $("#sTest").checked ? "interval" : "schedule", interval: +$("#sInt").value});
+    document.activeElement.blur(); toast("Settings saved"); refresh();
+  } catch (err) { $("#setErr").textContent = err.message; }
+};
+
+// ---------- buttons ----------
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.ack) return act("POST", "/api/ack", {}, "Warning cleared");
+  if (d.turn) return act("POST", "/api/turn", {wheel: +d.turn}, `Turning wheel ${d.turn}…`);
+  if (d.refill) return act("POST", `/api/meds/${d.refill}/refill`, {}, "Wheel marked full");
+  if (d.edit) return openMed(S.meds.find(m => m.id === +d.edit));
+});
+$("#bDose").onclick = () => act("POST", "/api/dispense", {}, "Giving one dose…");
+$("#bStart").onclick = () => act("POST", "/api/start", {}, "Auto mode on");
+$("#bStop").onclick = () => act("POST", "/api/stop", {}, "Stopped");
+
+// ---------- live updates ----------
+async function refresh() {
+  try { const j = await api("GET", "/api/state"); if (j) { S = j; render(); } }
+  catch (e) { $("#live").className = "dot"; $("#state").textContent = "Can't reach the station"; $("#detail").textContent = "Is it switched on and on the same WiFi?"; }
+}
+setInterval(refresh, 1500); refresh();
+</script>
+</body>
+</html>
