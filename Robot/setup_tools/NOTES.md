@@ -1,6 +1,6 @@
 # Robot setup tools
 
-The robot program is CareBot-MDS (`../carebot_mds`). The scripts here are still used to set the robot up. Stop CareBot-MDS before running them, because they share the sensors:
+The robot program is CareBot-MDS (`../carebot`). The scripts here are still used to set the robot up. Stop CareBot-MDS before running them, because they share the sensors:
 
     sudo systemctl stop carebot-mds
 

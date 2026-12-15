@@ -4,3 +4,13 @@ __pycache__/
 .pio/
 logs/
 *.log
+
+# robot runtime output and build files
+Robot/carebot/carebot.pid
+Robot/carebot/tools/sim_out/
+Robot/carebot/voice/cache/
+Robot/watch-app/.gradle/
+Robot/watch-app/build/
+Robot/watch-app/app/build/
+Robot/watch-app/local.properties
+*.apk
