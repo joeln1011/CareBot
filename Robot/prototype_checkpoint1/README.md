@@ -1,6 +1,6 @@
 # CareBot caregiver web app
 
-The caregiver app for CareBot-MDS (CSC 4120, Fall 2026, Team 10 Logic Pulse).
+The caregiver app for CareBot-MDS (CSC 6120, Fall 2026, Team 10 Logic Pulse).
 It runs on the robot's Raspberry Pi. Caregivers open it from any phone or laptop
 on the home Wi-Fi to manage medications, fill the weekly carousel, send doses,
 and review every dose with its safety checks.

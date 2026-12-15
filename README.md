@@ -1,6 +1,6 @@
 # CareBot-MDS: medication delivery for dementia care
 
-CSC 4120 final project, Fall 2026. Team 10 (Logic Pulse): Jannatim Maisha, Akshit Calonia, Qasim Zia, Hung Nguyen.
+CSC 6120 final project, Fall 2026. Team 10 (Logic Pulse): Jannatim Maisha, Akshit Calonia, Qasim Zia, Hung Nguyen.
 
 CareBot-MDS has two parts that work together over Wi-Fi:
 

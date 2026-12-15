@@ -1,6 +1,6 @@
 # CareBot-MDS
 
-**Team 10 – Logic Pulse · CSC 4120 Robotics, Fall 2026**
+**Team 10 – Logic Pulse · CSC 6120 Robotics, Fall 2026**
 
 CareBot is a GoPiGo3 medication-delivery robot for dementia patients. The patient taps
 **CALL** on a Galaxy Watch (or says "CareBot, come here"). The robot turns toward the
