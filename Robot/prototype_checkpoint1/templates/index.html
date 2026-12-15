@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CareBot</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Caregiver console: robot + dock on the left (live), work tabs on the right. */
+:root{
+  --bg:#F4F2EA; --surface:#FFFFFF; --well:#ECEEE6; --ink:#17241E; --muted:#58655E; --line:#D6DACF;
+  --green:#1E4D3B; --green-soft:#E3ECE5; --gold:#C9A227; --gold-ink:#7E6410; --gold-soft:#F6EED3;
+  --ok:#2C7A50; --ok-soft:#DDF0E3; --warn:#B23A2E; --warn-soft:#F8E1DD; --info:#2E5E8C; --info-soft:#E0EAF4;
+  --lcd:#10261D; --lcd-ink:#F2F0E6; --on-green:#FFFFFF;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0F1A15; --surface:#16251E; --well:#1C2E25; --ink:#E7ECE8; --muted:#A2B0A7; --line:#2B3E34;
+    --green:#3D8466; --green-soft:#1D3329; --gold:#D6B23E; --gold-ink:#E3C462; --gold-soft:#332B12;
+    --ok:#62C08C; --ok-soft:#173326; --warn:#F08A7A; --warn-soft:#3A1F1B; --info:#86B3E0; --info-soft:#1A2B3B;
+    --lcd:#081510; --lcd-ink:#F2F0E6; --on-green:#FFFFFF; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:1rem;line-height:1.5;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+h1,h2,h3{margin:0;line-height:1.2}
+h2{font-size:1.15rem}
+h3{font-size:1rem}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 48px max(16px,env(safe-area-inset-right))}
+
+header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.35rem;font-weight:700}
+.brand i{width:30px;height:30px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+.brand i::after{content:"";width:12px;height:12px;border-radius:50%;border:3px solid var(--gold)}
+.who{color:var(--muted)}
+.who b{color:var(--ink)}
+.right{margin-left:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);display:inline-block;margin-right:6px}
+.dot.on{background:var(--ok)}
+.badge{font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 10px;background:var(--gold-soft);color:var(--gold-ink)}
+
+.alerts{display:grid;gap:8px;margin-bottom:14px}
+.alert{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--warn-soft);border-left:4px solid var(--warn)}
+.alert.k-supply,.alert.k-slot,.alert.k-auto{background:var(--gold-soft);border-left-color:var(--gold)}
+.alert p{flex:1;min-width:0}
+.alert small{color:var(--muted);display:block}
+
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media (max-width:920px){.grid{grid-template-columns:1fr}.col{display:contents}#robotPanel{order:1}#tasks{order:2}#dockPanel{order:3}}
+.col{display:grid;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.panel-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.panel-head .meta{color:var(--muted);font-size:.875rem;margin-left:auto}
+
+.state{font-size:1.4rem;font-weight:700}
+.panel.error .state{color:var(--warn)}
+.detail{color:var(--muted);margin-top:2px;min-height:1.5em}
+.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:14px 0 6px}
+.stages div{font-size:.72rem;text-align:center;color:var(--muted)}
+.stages div::before{content:"";display:block;height:6px;border-radius:3px;background:var(--well);margin-bottom:4px}
+.stages .done::before{background:var(--green)}
+.stages .now{color:var(--ink);font-weight:700}
+.stages .now::before{background:var(--gold)}
+.track{height:8px;border-radius:4px;background:var(--well);overflow:hidden;margin:10px 0}
+.track i{display:block;height:100%;width:0;background:var(--green);transition:width .4s linear}
+.facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.875rem;color:var(--muted)}
+.facts b{color:var(--ink)}
+.checks{display:grid;gap:4px;margin-top:12px;font-size:.9rem}
+.check{display:flex;gap:8px;align-items:center}
+.check i{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:.7rem;font-weight:700;background:var(--well);color:var(--muted)}
+.check.pass i{background:var(--ok);color:#fff}
+.check.fail i{background:var(--warn);color:#fff}
+
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;min-height:42px;font-weight:700}
+.btn:hover{border-color:var(--green)}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#1E2A16}
+.btn.stop{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn.quiet{background:none}
+.btn.small{min-height:34px;padding:4px 10px;font-size:.875rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btns{margin-top:14px}
+
+.lcd-row{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.lcd{width:168px;height:88px;border-radius:8px;background:var(--lcd);color:var(--lcd-ink);padding:10px 10px 6px;font-size:.78rem;line-height:1.3;border:3px solid #2A2F2C;position:relative;flex:none;overflow:hidden}
+.lcd::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--gold)}
+.lcd.ok::before{background:#3E9B6B}.lcd.warn::before{background:#D64545}
+.lcd-cap{font-size:.8rem;color:var(--muted)}
+
+.dock-body{display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:center}
+@media (max-width:480px){.dock-body{grid-template-columns:1fr}.dock-body svg{max-width:220px;margin:0 auto}}
+.dock-body svg{width:100%;height:auto;display:block}
+.cup{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--well);margin-top:10px}
+.cup.hold{background:var(--warn-soft)}
+.cup p{flex:1}
+
+.voice{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.voice form{display:flex;gap:8px}
+.voice input{flex:1;min-width:0}
+.reply{font-size:.875rem;color:var(--muted);margin-top:6px;min-height:1.3em}
+.sim{margin-top:14px;padding:12px;border-radius:12px;border:1px dashed var(--gold);background:var(--gold-soft)}
+.sim h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--gold-ink);margin-bottom:8px}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px -4px 14px;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:none;padding:10px 12px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+
+.dose{display:grid;grid-template-columns:72px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.dose:first-child{border-top:0;padding-top:4px}
+.dose .t{font-size:1.25rem;font-weight:700}
+.dose .t small{display:block;font-size:.8rem;font-weight:400;color:var(--muted)}
+.dose-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.meds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{display:inline-flex;gap:6px;align-items:center;font-size:.875rem;border:1px solid var(--line);border-radius:999px;padding:2px 10px 2px 6px;background:var(--surface)}
+.pill{width:18px;height:10px;border-radius:5px;border:1px solid rgba(0,0,0,.2);display:inline-block;flex:none}
+.tag{font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.tag.given{background:var(--ok-soft);color:var(--ok)}
+.tag.due{background:var(--gold-soft);color:var(--gold-ink)}
+.tag.missed,.tag.refused,.tag.not_taken{background:var(--warn-soft);color:var(--warn)}
+.tag.upcoming,.tag.skipped{background:var(--well);color:var(--muted)}
+.tag.unverified{background:var(--info-soft);color:var(--info)}
+.sub{color:var(--muted);font-size:.875rem}
+.empty{color:var(--muted);padding:20px 0;text-align:center}
+
+.med{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.med:first-child{border-top:0}
+.med .pill{width:26px;height:14px;border-radius:7px;margin-top:4px}
+.low{color:var(--warn);font-weight:700}
+form.card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border-radius:12px;background:var(--well);margin-bottom:14px}
+form.card .full{grid-column:1/-1}
+@media (max-width:520px){form.card{grid-template-columns:1fr}}
+label{display:grid;gap:4px;font-size:.875rem;font-weight:700}
+input[type=text],input[type=number],input[type=time],input[type=password],select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);font-weight:400;min-width:0;width:100%}
+.inline{display:flex;gap:14px;flex-wrap:wrap;font-weight:400}
+.inline label{display:flex;align-items:center;gap:6px;font-weight:400}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line)}
+.swatches button[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.err{color:var(--warn);font-weight:700;font-size:.9rem}
+
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.n{white-space:nowrap}
+.ok-t{color:var(--ok);font-weight:700}.bad-t{color:var(--warn);font-weight:700}
+
+.fill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.fill-grid{grid-template-columns:1fr}}
+.slot{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:4px}
+.slot.loaded{border-color:var(--green);background:var(--green-soft)}
+.slot-head{display:flex;gap:8px;align-items:baseline}
+.slot-head b{font-size:1rem}
+.slot-head span{margin-left:auto}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;max-width:min(560px,calc(100% - 32px));z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.toast.bad{background:var(--warn);color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><i aria-hidden="true"></i>CareBot</div>
+    <p class="who">Caring for <b id="patient">…</b></p>
+    <div class="right">
+      {% if mode == "sim" %}<span class="badge">Simulator</span>{% endif %}
+      <span><span class="dot" id="live"></span><span id="clock"></span></span>
+      {% if password %}<form method="post" action="/logout"><button class="btn small quiet">Sign out</button></form>{% endif %}
+    </div>
+  </header>
+
+  <div class="alerts" id="alerts" aria-live="polite"></div>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel" id="robotPanel" aria-labelledby="robotTitle">
+        <div class="panel-head"><h2 id="robotTitle">Robot</h2><span class="meta" id="battery"></span></div>
+        <p class="state" id="rState">…</p>
+        <p class="detail" id="rDetail"></p>
+        <div class="stages" id="stages">
+          {% for s in stages %}<div data-stage="{{ s }}">{{ {"plan":"Plan","fill":"Fill","locate":"Locate","deliver":"Deliver","verify":"Verify","return":"Return"}[s] }}</div>{% endfor %}
+        </div>
+        <div class="track"><i id="rTrack"></i></div>
+        <div class="facts" id="rFacts"></div>
+        <div class="checks" id="rChecks"></div>
+        <div class="row btns">
+          <button class="btn stop" id="bStop">Stop</button>
+          <button class="btn" id="bSummon">Come to patient</button>
+          <button class="btn" id="bDock">Return to dock</button>
+        </div>
+        <div class="row btns" id="confirmRow" hidden>
+          <button class="btn primary" id="bTaken">Patient took them</button>
+          <button class="btn" id="bDeclined">Patient declined</button>
+        </div>
+        <div class="lcd-row">
+          <div class="lcd" id="robotLcd" aria-label="Robot screen"></div>
+          <p class="lcd-cap">Robot screen, as the patient sees it.</p>
+        </div>
+        <div class="voice">
+          <form id="voiceForm">
+            <label class="sr" for="voiceText" hidden>Voice command</label>
+            <input type="text" id="voiceText" placeholder="Try a voice command: CareBot, what's my next dose" autocomplete="off">
+            <button class="btn small">Say</button>
+          </form>
+          <p class="reply" id="voiceReply"></p>
+        </div>
+        {% if mode == "sim" %}
+        <div class="sim">
+          <h3>Simulated patient and dock</h3>
+          <div class="row">
+            <label class="inline"><input type="checkbox" id="simAuto"> Patient acts on their own</label>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn small" data-sim="take">Takes the pills</button>
+            <button class="btn small" data-sim="say_taken">Says “I took my pills”</button>
+            <button class="btn small" id="simJam">Jam the next dispense</button>
+          </div>
+          <p class="sub" id="simInfo" style="margin-top:6px"></p>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="panel" id="dockPanel" aria-labelledby="dockTitle">
+        <div class="panel-head"><h2 id="dockTitle">Dock station</h2><span class="meta" id="dockOnline"></span></div>
+        <div class="dock-body">
+          <svg viewBox="0 0 220 220" id="carousel" role="img" aria-label="Carousel slots"></svg>
+          <div>
+            <div class="lcd-row" style="margin-top:0">
+              <div class="lcd" id="dockLcd" aria-label="Dock screen"></div>
+            </div>
+            <p class="sub" id="dockSummary" style="margin-top:8px"></p>
+            <div class="row" style="margin-top:10px">
+              <button class="btn small" data-tab-go="fill">Fill the carousel</button>
+              <button class="btn small quiet" id="bHome">Home carousel</button>
+            </div>
+          </div>
+        </div>
+        <div class="cup" id="cup"></div>
+      </section>
+    </div>
+
+    <section class="panel" id="tasks" aria-label="Caregiver tasks">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="today" aria-selected="true">Today</button>
+        <button role="tab" data-tab="meds" aria-selected="false">Medications</button>
+        <button role="tab" data-tab="fill" aria-selected="false">Weekly fill</button>
+        <button role="tab" data-tab="history" aria-selected="false">History</button>
+        <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+      </div>
+
+      <div data-pane="today" id="today"></div>
+
+      <div data-pane="meds" hidden>
+        <div class="row" style="margin-bottom:12px"><button class="btn primary" id="bNewMed">Add medication</button></div>
+        <form class="card" id="medForm" hidden>
+          <label class="full">Name<input type="text" id="mName" required placeholder="Donepezil"></label>
+          <label>Strength<input type="text" id="mStrength" placeholder="10 mg"></label>
+          <label>Pills per dose<input type="number" id="mPills" min="1" max="4" value="1"></label>
+          <div class="full"><label>When</label>
+            <div class="inline"><label><input type="checkbox" id="mAM"> Morning</label><label><input type="checkbox" id="mPM"> Evening</label><label><input type="checkbox" id="mFood"> Take with food</label></div>
+          </div>
+          <label>Pills in the bottle<input type="number" id="mSupply" min="0" value="30"></label>
+          <label>Warn when bottle has<input type="number" id="mRefill" min="0" value="14"></label>
+          <label>Weight per pill (mg)<input type="number" id="mMg" min="20" max="3000" value="300"></label>
+          <div><label>Color in the app</label><div class="swatches" id="mColors"></div></div>
+          <label class="full">Notes<input type="text" id="mNotes" placeholder="Optional"></label>
+          <p class="err full" id="medErr"></p>
+          <div class="row full"><button class="btn primary" type="submit" id="mSave">Save</button><button class="btn quiet" type="button" id="mCancel">Cancel</button><button class="btn quiet" type="button" id="mDelete" style="margin-left:auto;color:var(--warn)" hidden>Delete</button></div>
+        </form>
+        <div id="medList"></div>
+      </div>
+
+      <div data-pane="fill" hidden>
+        <p class="sub" style="margin-bottom:10px">Unlock the dock, put each dose's pills in its slot, lock it, then mark the slots filled. Each slot is tagged with the date it's for, so a pill can't be given on the wrong day.</p>
+        <div class="row" style="margin-bottom:12px"><button class="btn primary" id="bFillAll">I filled every empty slot</button></div>
+        <div class="fill-grid" id="fillGrid"></div>
+      </div>
+
+      <div data-pane="history" hidden>
+        <div class="row" style="margin-bottom:10px"><a class="btn small" href="/api/log.csv">Download CSV</a><span class="sub">Every dose attempt with its checks: pill count, cup weight, cup emptied, camera, and who confirmed it.</span></div>
+        <div class="table-wrap" id="history"></div>
+      </div>
+
+      <div data-pane="settings" hidden>
+        <form class="card" id="setForm">
+          <label class="full">Patient's name<input type="text" id="sName"></label>
+          <label>Morning dose<input type="time" id="sAM"></label>
+          <label>Evening dose<input type="time" id="sPM"></label>
+          <label>Opens before its time (min)<input type="number" id="sOpen" min="0" max="180"></label>
+          <label>Missed after its time (min)<input type="number" id="sMissed" min="15" max="240"></label>
+          <label>Minimum hours between doses<input type="number" id="sGap" min="1" max="12"></label>
+          <label>Wrist tag name<input type="text" id="sTag"></label>
+          <div class="full inline">
+            <label><input type="checkbox" id="sAuto"> Robot delivers on its own when a dose opens</label>
+            <label><input type="checkbox" id="sVoice"> Voice commands on</label>
+            <label><input type="checkbox" id="sCam"> Flag doses the camera didn't see</label>
+          </div>
+          <p class="err full" id="setErr"></p>
+          <div class="row full"><button class="btn primary">Save settings</button></div>
+        </form>
+        <p class="sub">Safety rules always on: a dose can't be given early or twice, a missed dose needs your approval, and any failed check stops the robot with the cup locked.</p>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const COLORS = {{ colors | tojson }};
+const STAGES = {{ stages | tojson }};
+</script>
+<script>
+{% raw %}
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const HALF = {AM: "Morning", PM: "Evening"};
+const STATUS = {given:"Taken", due:"Due now", missed:"Missed", upcoming:"Upcoming", refused:"Declined", not_taken:"Not taken", skipped:"Skipped"};
+let S = null, lastRender = {}, editing = null, color = COLORS[3];
+
+function toast(msg, bad) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = "toast", bad ? 5000 : 2500);
+}
+async function api(method, url, data) {
+  const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: data ? JSON.stringify(data) : undefined});
+  if (r.status === 401) { location.href = "/login"; return; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong.");
+  return j;
+}
+async function act(method, url, data, okMsg) {
+  try { const j = await api(method, url, data); if (okMsg) toast(okMsg); await refresh(); return j; }
+  catch (e) { toast(e.message, true); }
+}
+function fmtTime(hhmm) { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; }
+function fmtAt(iso) { const d = new Date(iso); return d.toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}); }
+function changed(key, value) { const j = JSON.stringify(value); if (lastRender[key] === j) return false; lastRender[key] = j; return true; }
+
+// ---------- tabs ----------
+function showTab(name) {
+  $$("[role=tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  $$("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== name);
+}
+$$("[role=tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$$("[data-tab-go]").forEach(b => b.onclick = () => showTab(b.dataset.tabGo));
+
+// ---------- render ----------
+function render() {
+  const s = S;
+  $("#patient").textContent = s.settings.patient_name;
+  renderAlerts(s); renderRobot(s); renderDock(s);
+  if (changed("today", [s.doses, s.robot.dose_key, s.robot.busy, s.cup])) renderToday(s);
+  if (changed("meds", [s.meds, s.low_supply])) renderMeds(s);
+  if (changed("fill", s.carousel)) renderFill(s);
+  if (changed("history", s.log)) renderHistory(s);
+  if (changed("settings", s.settings)) fillSettings(s.settings);
+}
+
+function renderAlerts(s) {
+  if (!changed("alerts", s.alerts)) return;
+  $("#alerts").innerHTML = s.alerts.slice(0, 5).map(a => `
+    <div class="alert k-${esc(a.kind)}"><p>${esc(a.text)}<small>${fmtAt(a.at)}</small></p>
+    <button class="btn small quiet" data-ack="${a.id}">Dismiss</button></div>`).join("");
+}
+
+function renderRobot(s) {
+  const r = s.robot;
+  $("#robotPanel").classList.toggle("error", r.status === "error");
+  $("#rState").textContent = r.label;
+  $("#rDetail").textContent = r.detail || "";
+  $("#battery").textContent = r.battery >= 0 ? `Battery ${r.battery}%` : "";
+  $("#rTrack").style.width = Math.round((r.progress || 0) * 100) + "%";
+  const idx = r.stage ? STAGES.indexOf(r.stage) : -1;
+  $$("#stages div").forEach((el, i) => {
+    el.className = idx < 0 ? "" : i < idx ? "done" : i === idx ? "now" : "";
+    if (idx >= 0 && i === 0) el.className = "done";
+  });
+  const facts = [];
+  if (r.distance_m != null) facts.push(`Patient <b>${r.distance_m.toFixed(1)} m</b> away`);
+  facts.push(`Cup <b>${s.cup.holding ? "holding pills" : "empty"}</b>`);
+  if (s.sim) facts.push(`Cup lid <b>${s.sim.cup_locked ? "locked" : "open"}</b>`);
+  $("#rFacts").innerHTML = facts.map(f => `<span>${f}</span>`).join("");
+  const c = r.checks || {};
+  const rows = [];
+  if (c.expected_pills != null && r.dose_key) {
+    const beam = c.beam_count == null ? null : c.beam_count === c.expected_pills;
+    rows.push(check(beam, `Break-beam count ${c.beam_count ?? "…"} of ${c.expected_pills}`));
+    rows.push(check(c.weight_g == null ? null : c.weight_g >= c.expected_g * 0.5, `Cup weight ${c.weight_g ?? "…"} g (expect ≈${c.expected_g} g)`));
+    rows.push(check(c.removed ?? null, c.removed ? `Pills taken from the cup after ${c.removed_after_s} s` : "Pills taken from the cup"));
+    rows.push(check(c.camera ? c.camera === "seen" : null, c.camera === "off" ? "Camera check off" : `Camera swallow check${c.camera ? ": " + (c.camera === "seen" ? "seen" : "not seen") : ""}`));
+    rows.push(check(c.confirmed_by ? true : null, c.confirmed_by ? `Confirmed by ${c.confirmed_by}` : "Patient confirms by voice"));
+  }
+  $("#rChecks").innerHTML = rows.join("");
+  const waiting = r.status === "waiting";
+  $("#confirmRow").hidden = !waiting;
+  $("#bStop").disabled = !r.busy;
+  $("#bSummon").disabled = r.busy;
+  $("#bDock").disabled = r.busy || (r.status === "docked" && !r.away);
+  lcd("#robotLcd", s.screens.robot);
+  if (s.voice && s.voice.reply && changed("voice", s.voice)) $("#voiceReply").textContent = `“${s.voice.heard}” → ${s.voice.reply}`;
+  if (s.sim) {
+    $("#simAuto").checked = s.sim.auto_patient;
+    $("#simInfo").textContent = `Patient ${s.sim.patient_m} m from the robot · cup ${s.sim.cup_g} g`;
+  }
+}
+function check(pass, text) {
+  const cls = pass === true ? "pass" : pass === false ? "fail" : "";
+  return `<div class="check ${cls}"><i>${pass === true ? "✓" : pass === false ? "!" : ""}</i>${esc(text)}</div>`;
+}
+function lcd(sel, screen) {
+  const el = $(sel);
+  el.className = "lcd " + (screen.tone || "");
+  el.innerHTML = (screen.lines || []).map(esc).join("<br>");
+}
+
+function renderDock(s) {
+  const d = s.dock || {};
+  $("#dockOnline").innerHTML = d.online ? `<span class="dot on"></span>Online · slot ${d.slot ?? "?"} at the chute` : `<span class="dot"></span>Offline`;
+  $("#live").className = "dot " + (d.online ? "on" : "");
+  lcd("#dockLcd", s.screens.dock);
+  const loaded = s.carousel.filter(x => x.loaded).length;
+  const used = s.carousel.filter(x => x.loaded || x.contents.length).length;
+  $("#dockSummary").textContent = `${loaded} of ${used} dose slots filled.` + (loaded < used ? " Fill the empty ones before their dose time." : "");
+  if (changed("carousel", [s.carousel, d.slot])) drawCarousel(s.carousel, d.slot || 1);
+  const cup = $("#cup");
+  cup.className = "cup" + (s.cup.holding && !s.robot.busy ? " hold" : "");
+  cup.innerHTML = s.cup.holding && !s.robot.busy
+    ? `<p><b>Pills are in the robot's cup.</b> Unlock and empty it, then confirm.</p><button class="btn small primary" id="bCup">Cup emptied</button>`
+    : `<p class="sub">${s.cup.holding ? "The cup holds the dose being delivered." : "Cup is empty and locked."}</p>`;
+}
+
+function drawCarousel(slots, atChute) {
+  const cx = 110, cy = 110, R = 80, n = 14;
+  const rot = (atChute - 1);
+  let out = `<circle cx="${cx}" cy="${cy}" r="104" fill="var(--well)" stroke="var(--line)"/>
+    <circle cx="${cx}" cy="${cy}" r="54" fill="var(--surface)" stroke="var(--line)"/>
+    <path d="M${cx - 8} 0 L${cx + 8} 0 L${cx} 12 Z" fill="var(--gold)"/>`;
+  slots.forEach((sl, i) => {
+    const a = -Math.PI / 2 + (i - rot) * 2 * Math.PI / n;
+    const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+    const fill = sl.loaded ? "var(--green)" : "var(--surface)";
+    const ink = sl.loaded ? "#fff" : "var(--muted)";
+    const unused = !sl.loaded && !sl.contents.length;
+    out += `<g opacity="${unused ? 0.45 : 1}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="${fill}" stroke="${sl.slot === atChute ? "var(--gold)" : "var(--green)"}" stroke-width="${sl.slot === atChute ? 3 : 1.3}"/>
+      <text x="${x.toFixed(1)}" y="${(y - 1).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${ink}">${sl.label.split(" ")[0]}</text>
+      <text x="${x.toFixed(1)}" y="${(y + 8).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="${ink}">${sl.half}</text></g>`;
+  });
+  const filled = slots.filter(x => x.loaded).length;
+  out += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="22" font-weight="700" fill="var(--ink)">${filled}/14</text>
+    <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="9" fill="var(--muted)">slots filled</text>`;
+  $("#carousel").innerHTML = out;
+  $("#carousel").setAttribute("aria-label", `Carousel: ${filled} of 14 slots filled; slot ${atChute} is at the chute`);
+}
+
+function medChips(contents) {
+  return contents.map(c => `<span class="chip"><span class="pill" style="background:${esc(c.color)}"></span>${c.pills}× ${esc(c.name)} ${esc(c.strength)}</span>`).join("");
+}
+
+function renderToday(s) {
+  if (!s.doses.length) { $("#today").innerHTML = `<p class="empty">No doses scheduled. Add a medication to get started.</p>`; return; }
+  $("#today").innerHTML = s.doses.map(d => {
+    const e = d.entry;
+    let tag = `<span class="tag ${d.status}">${STATUS[d.status] || d.status}</span>`;
+    if (e && e.status === "given" && !e.verified) tag += ` <span class="tag unverified">Not fully verified</span>`;
+    const active = s.robot.dose_key === d.key;
+    let btns = "", info = "";
+    if (e) {
+      info = `${STATUS[e.status]} ${fmtAt(e.at)} · by ${esc(e.via)}${e.note ? " · " + esc(e.note) : ""}`;
+    } else if (active) {
+      info = "The robot is delivering this dose now.";
+    } else {
+      if (!d.slot_ready) info = `Slot ${d.slot} (${d.slot_label}) isn't filled for today.`;
+      if (d.status === "due") btns = `<button class="btn primary small" data-deliver="${d.key}" ${d.slot_ready ? "" : "disabled"}>Deliver now</button>`;
+      if (d.status === "missed" && !d.approved_late) btns = `<button class="btn gold small" data-approve="${d.key}">Approve late delivery</button>`;
+      if (d.status === "missed" && d.approved_late) btns = `<button class="btn primary small" data-deliver="${d.key}" ${d.slot_ready ? "" : "disabled"}>Deliver late</button>`;
+      if (d.status !== "upcoming") btns += ` <button class="btn small" data-given="${d.key}">Given by hand</button> <button class="btn small quiet" data-skip="${d.key}">Skip</button>`;
+      if (d.status === "upcoming") info = info || `Opens ${s.settings.opens_before_min} min before ${fmtTime(d.time)}.`;
+    }
+    return `<div class="dose"><div class="t">${fmtTime(d.time).split(" ")[0]}<small>${fmtTime(d.time).split(" ")[1]} · ${HALF[d.half]}</small></div>
+      <div><div class="dose-head">${tag}<span class="sub">Slot ${d.slot} · ${d.slot_label}</span></div>
+      <div class="meds">${medChips(d.contents)}</div>
+      ${info ? `<p class="sub">${info}</p>` : ""}
+      ${btns ? `<div class="row" style="margin-top:8px">${btns}</div>` : ""}</div></div>`;
+  }).join("");
+}
+
+function renderMeds(s) {
+  if (!s.meds.length) { $("#medList").innerHTML = `<p class="empty">No medications yet.</p>`; return; }
+  $("#medList").innerHTML = s.meds.map(m => {
+    const low = s.low_supply.includes(m.id);
+    const when = m.times.map(t => HALF[t]).join(" and ");
+    return `<div class="med"><span class="pill" style="background:${esc(m.color)}"></span>
+      <div><h3>${esc(m.name)} <span class="sub">${esc(m.strength)}</span></h3>
+      <p class="sub">${m.pills} pill${m.pills > 1 ? "s" : ""} · ${when}${m.with_food ? " · with food" : ""} · ${m.pill_mg} mg each</p>
+      <p class="sub ${low ? "low" : ""}">${m.supply} in the bottle${low ? " · refill soon" : ""}</p>
+      ${m.notes ? `<p class="sub">${esc(m.notes)}</p>` : ""}</div>
+      <div class="row"><button class="btn small" data-supply="${m.id}">Add pills</button><button class="btn small quiet" data-edit="${m.id}">Edit</button></div></div>`;
+  }).join("");
+}
+
+function renderFill(s) {
+  $("#fillGrid").innerHTML = s.carousel.map(sl => {
+    if (!sl.loaded && !sl.contents.length) return `<div class="slot"><div class="slot-head"><b>${sl.slot}</b><span class="sub">${sl.label}</span></div><p class="sub">Not used</p></div>`;
+    const date = sl.loaded ? sl.for_date : sl.next_date;
+    const dd = new Date(date + "T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"});
+    return `<div class="slot ${sl.loaded ? "loaded" : ""}"><div class="slot-head"><b>${sl.slot}</b><span class="sub">${sl.label} · ${dd}</span></div>
+      <div class="meds" style="margin:2px 0">${medChips(sl.contents)}</div>
+      <div class="row"><span class="sub">${sl.pill_count} pills</span>
+      ${sl.loaded ? `<span class="tag given">Filled</span><button class="btn small quiet" data-emptyslot="${sl.slot}">Mark empty</button>` : `<button class="btn small" data-fillslot="${sl.slot}">Mark filled</button>`}</div></div>`;
+  }).join("");
+}
+
+function renderHistory(s) {
+  if (!s.log.length) { $("#history").innerHTML = `<p class="empty">No doses recorded yet.</p>`; return; }
+  const yes = (v, t) => v === true ? `<span class="ok-t">${t || "Yes"}</span>` : v === false ? `<span class="bad-t">No</span>` : "–";
+  $("#history").innerHTML = `<table><thead><tr><th>Dose</th><th>Result</th><th>Pills</th><th>Cup emptied</th><th>Camera</th><th>Confirmed</th></tr></thead><tbody>` +
+    s.log.map(e => {
+      const c = e.checks || {};
+      const beam = c.beam_count != null ? `${c.beam_count}/${c.expected_pills}` + (c.weight_g != null ? ` · ${c.weight_g} g` : "") : "–";
+      const cam = c.camera === "seen" ? `<span class="ok-t">Seen</span>` : c.camera === "not_seen" ? `<span class="bad-t">Not seen</span>` : "–";
+      return `<tr><td class="n"><b>${new Date(e.date + "T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"})}</b> ${HALF[e.half]}<br><span class="sub">${fmtAt(e.at)}</span></td>
+        <td><span class="tag ${e.status}">${STATUS[e.status] || e.status}</span>${e.status === "given" && !e.verified ? ` <span class="tag unverified">Unverified</span>` : ""}<br><span class="sub">${esc(e.meds.join(", "))}${e.note ? " · " + esc(e.note) : ""}</span></td>
+        <td class="n">${beam}</td><td>${yes(c.removed)}</td><td>${cam}</td><td>${c.confirmed_by ? esc(c.confirmed_by) : "–"}</td></tr>`;
+    }).join("") + `</tbody></table>`;
+}
+
+// ---------- medication form ----------
+function swatches() {
+  $("#mColors").innerHTML = COLORS.map(c => `<button type="button" style="background:${c}" aria-label="Color ${c}" aria-pressed="${c === color}" data-color="${c}"></button>`).join("");
+}
+function openMed(m) {
+  editing = m ? m.id : null;
+  $("#medForm").hidden = false; $("#medErr").textContent = "";
+  $("#mName").value = m?.name || ""; $("#mStrength").value = m?.strength || "";
+  $("#mPills").value = m?.pills || 1; $("#mSupply").value = m?.supply ?? 30;
+  $("#mRefill").value = m?.refill_at ?? 14; $("#mMg").value = m?.pill_mg || 300;
+  $("#mAM").checked = m ? m.times.includes("AM") : true; $("#mPM").checked = m ? m.times.includes("PM") : false;
+  $("#mFood").checked = !!m?.with_food; $("#mNotes").value = m?.notes || "";
+  color = m?.color || COLORS[3]; swatches();
+  $("#mDelete").hidden = !m; $("#mName").focus();
+}
+$("#bNewMed").onclick = () => openMed(null);
+$("#mCancel").onclick = () => { $("#medForm").hidden = true; };
+$("#mColors").onclick = e => { const c = e.target.dataset.color; if (c) { color = c; swatches(); } };
+$("#medForm").onsubmit = async e => {
+  e.preventDefault();
+  const data = {name: $("#mName").value, strength: $("#mStrength").value, pills: +$("#mPills").value,
+    times: [$("#mAM").checked && "AM", $("#mPM").checked && "PM"].filter(Boolean), supply: +$("#mSupply").value,
+    refill_at: +$("#mRefill").value, pill_mg: +$("#mMg").value, color, with_food: $("#mFood").checked, notes: $("#mNotes").value};
+  try {
+    await api(editing ? "PUT" : "POST", editing ? `/api/meds/${editing}` : "/api/meds", data);
+    $("#medForm").hidden = true; toast("Medication saved"); refresh();
+  } catch (err) { $("#medErr").textContent = err.message; }
+};
+$("#mDelete").onclick = async () => {
+  if ($("#mDelete").dataset.armed !== "1") { $("#mDelete").dataset.armed = "1"; $("#mDelete").textContent = "Press again to delete"; return; }
+  $("#mDelete").dataset.armed = ""; $("#mDelete").textContent = "Delete";
+  await act("DELETE", `/api/meds/${editing}`, null, "Medication deleted"); $("#medForm").hidden = true;
+};
+
+// ---------- settings ----------
+function fillSettings(st) {
+  if ($("#setForm").contains(document.activeElement)) return;
+  $("#sName").value = st.patient_name; $("#sAM").value = st.times.AM; $("#sPM").value = st.times.PM;
+  $("#sOpen").value = st.opens_before_min; $("#sMissed").value = st.missed_after_min; $("#sGap").value = st.min_gap_hours;
+  $("#sTag").value = st.tag_name; $("#sAuto").checked = st.auto_deliver; $("#sVoice").checked = st.voice_enabled; $("#sCam").checked = st.camera_required;
+}
+$("#setForm").onsubmit = async e => {
+  e.preventDefault(); $("#setErr").textContent = "";
+  try {
+    await api("PUT", "/api/settings", {patient_name: $("#sName").value, times: {AM: $("#sAM").value, PM: $("#sPM").value},
+      opens_before_min: +$("#sOpen").value, missed_after_min: +$("#sMissed").value, min_gap_hours: +$("#sGap").value,
+      tag_name: $("#sTag").value, auto_deliver: $("#sAuto").checked, voice_enabled: $("#sVoice").checked, camera_required: $("#sCam").checked});
+    document.activeElement.blur(); toast("Settings saved"); refresh();
+  } catch (err) { $("#setErr").textContent = err.message; }
+};
+
+// ---------- buttons (event delegation) ----------
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.ack) return act("POST", `/api/alerts/${d.ack}/ack`);
+  if (d.deliver) return act("POST", `/api/doses/${d.deliver}/deliver`, {}, "Robot is filling the cup at the dock");
+  if (d.approve) return act("POST", `/api/doses/${d.approve}/approve`, {}, "Late delivery approved");
+  if (d.given) return act("POST", `/api/doses/${d.given}/given`, {}, "Recorded as given by hand");
+  if (d.skip) return act("POST", `/api/doses/${d.skip}/skip`, {}, "Dose skipped");
+  if (d.edit) return openMed(S.meds.find(m => m.id === d.edit));
+  if (d.supply) {
+    const row = b.closest(".med");
+    if (!row.querySelector("form")) {
+      row.insertAdjacentHTML("beforeend", `<form class="row full" style="grid-column:1/-1" data-supplyform="${d.supply}"><label class="inline">Pills added <input type="number" min="1" value="30" style="width:90px"></label><button class="btn small primary">Add</button></form>`);
+      row.querySelector("input").focus();
+    }
+    return;
+  }
+  if (d.fillslot) return act("POST", "/api/carousel/fill", {slots: [+d.fillslot]}, `Slot ${d.fillslot} marked filled`);
+  if (d.emptyslot) return act("POST", `/api/carousel/${d.emptyslot}/empty`, {}, `Slot ${d.emptyslot} marked empty`);
+  if (d.sim) return act("POST", "/api/sim/patient", {action: d.sim});
+  if (b.id === "bCup") return act("POST", "/api/cup/emptied", {}, "Cup marked empty");
+});
+document.addEventListener("submit", e => {
+  const f = e.target.closest("[data-supplyform]"); if (!f) return;
+  e.preventDefault();
+  act("POST", `/api/meds/${f.dataset.supplyform}/supply`, {count: +f.querySelector("input").value}, "Bottle supply updated");
+  lastRender.meds = null;
+});
+$("#bStop").onclick = () => act("POST", "/api/robot/stop", {}, "Robot stopped");
+$("#bSummon").onclick = () => act("POST", "/api/robot/summon", {}, "Robot is going to the patient");
+$("#bDock").onclick = () => act("POST", "/api/robot/dock", {}, "Robot is returning to the dock");
+$("#bTaken").onclick = () => act("POST", "/api/robot/confirm", {taken: true});
+$("#bDeclined").onclick = () => act("POST", "/api/robot/confirm", {taken: false});
+$("#bHome").onclick = () => act("POST", "/api/dock/home", {}, "Carousel homed to slot 1");
+$("#bFillAll").onclick = async () => {
+  const j = await act("POST", "/api/carousel/fill", {});
+  if (j) toast(j.filled.length ? `Marked ${j.filled.length} slot${j.filled.length > 1 ? "s" : ""} filled` : "Every slot in use is already filled");
+};
+$("#voiceForm").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("#voiceText").value.trim(); if (!text) return;
+  try { const j = await api("POST", "/api/voice", {text}); $("#voiceReply").textContent = `“${text}” → ${j.reply}`; $("#voiceText").value = ""; refresh(); }
+  catch (err) { toast(err.message, true); }
+};
+const simAuto = $("#simAuto");
+if (simAuto) {
+  simAuto.onchange = () => act("POST", "/api/sim/patient", {action: simAuto.checked ? "auto_on" : "auto_off"});
+  $("#simJam").onclick = () => act("POST", "/api/sim/jam", {}, "The next dispense will jam");
+}
+
+// ---------- live updates ----------
+async function refresh() {
+  try { S = await api("GET", "/api/state"); if (S) render(); }
+  catch (e) { $("#live").className = "dot"; $("#rDetail").textContent = "Can't reach the robot. Is it on and on Wi-Fi?"; }
+}
+function tickClock() { $("#clock").textContent = new Date().toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); }
+setInterval(refresh, 1000); setInterval(tickClock, 15000); tickClock(); refresh();
+{% endraw %}
+</script>
+</body>
+</html>

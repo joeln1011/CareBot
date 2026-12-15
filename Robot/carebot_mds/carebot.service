@@ -1,0 +1,16 @@
+# CareBot-MDS on the CareBot GoPiGo (Raspbian for Robots). install_gopigo.sh installs it.
+[Unit]
+Description=CareBot-MDS robot app (dashboard on port 8000)
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/carebot
+Environment=DETECTOR=on
+ExecStart=/bin/sh -c 'mkdir -p logs; exec /usr/bin/python3 app.py >> logs/app.log 2>&1'
+ExecStopPost=/usr/bin/python3 -c "import easygopigo3 as e; g = e.EasyGoPiGo3(); g.stop(); g.close_eyes()"
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

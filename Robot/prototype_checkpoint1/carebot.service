@@ -1,0 +1,27 @@
+# Starts the CareBot caregiver app when the Pi boots and restarts it if it crashes.
+# Install:  sudo cp carebot.service /etc/systemd/system/
+#           sudo systemctl enable --now carebot
+[Unit]
+Description=CareBot caregiver app and robot controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/carebot
+Environment=CAREBOT_MODE=pi
+Environment=CAREBOT_PASSWORD=choose-a-password
+Environment=CAREBOT_DOCK_URL=http://carebot-dock.local
+Environment=CAREBOT_DOCK_KEY=change-me
+Environment=CAREBOT_UWB_PORT=/dev/ttyUSB0
+# From `venv/bin/python pi_drivers.py calibrate`:
+# Environment=CAREBOT_HX_OFFSET=0
+# Environment=CAREBOT_HX_SCALE=420.0
+# Voice commands (see README):
+# Environment=CAREBOT_VOICE_MODEL=/home/pi/carebot/vosk-model-small-en-us-0.15
+ExecStart=/home/pi/carebot/venv/bin/python app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

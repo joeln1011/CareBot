@@ -1,0 +1,8 @@
+flask>=3.0
+# Raspberry Pi only (gpiozero, lgpio and picamera2 come from apt, see README)
+pyserial>=3.5; platform_machine == "aarch64"
+luma.lcd>=2.10; platform_machine == "aarch64"
+# Optional: camera swallow check and voice commands
+mediapipe>=0.10; platform_machine == "aarch64"
+vosk>=0.3.45; platform_machine == "aarch64"
+sounddevice>=0.4; platform_machine == "aarch64"

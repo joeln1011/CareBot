@@ -1,0 +1,9 @@
+Copied unchanged (minus examples/docs) from mf_DW1000.zip in
+https://github.com/Makerfabs/Makerfabs-ESP32-UWB , which is Makerfabs' version of
+https://github.com/thotro/arduino-dw1000 . Apache License 2.0, see LICENSE.md.
+CareBot change: added 'return -1;' at the end of detectMessageType() in DW1000Ranging.cpp.
+CareBot change: tags ignore frames addressed to another tag; setPollWait() adds random wait between polls.
+CareBot change: anchors keep several tags (not just 1) and always answer blinks.
+CareBot change: setReplySlot() makes the time between anchor answers settable.
+CareBot change: setQuietBeforePoll() - tags listen before they poll.
+CareBot change: INACTIVITY_TIME 1000 -> 3000 ms.

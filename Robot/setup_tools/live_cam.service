@@ -1,0 +1,16 @@
+# Starts the live robot camera when the robot boots (http://dex.local:8000).
+#   sudo cp live_cam.service /etc/systemd/system/
+#   sudo systemctl enable --now live_cam
+[Unit]
+Description=CareBot live camera
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/carebotdispenser
+ExecStart=/usr/bin/python3 /home/pi/carebotdispenser/live_cam.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareBot Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --panel2: #1e232b; --line: #2a313b; --text: #e6e9ee;
+    --muted: #8b95a3; --green: #3ecf6e; --amber: #f5b335; --red: #f0574f; --blue: #4c8dff;
+    --cyan: #35d0e0; --magenta: #e85ce8; --orange: #ff9a3c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px;
+           background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  h1 span { color: var(--muted); font-weight: 500; }
+  .pill { padding: 3px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line);
+          font-size: 12px; white-space: nowrap; }
+  .pill b { font-weight: 650; }
+  .spacer { flex: 1; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: #4a5462; }
+  button.start { background: #1d3b27; border-color: #2d6b41; }
+  button.stop { background: #4a1d1b; border-color: #8a2f2a; font-weight: 700; min-width: 92px; }
+  button.on { background: #1d3b27; border-color: #3ecf6e; }
+  main { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 1fr); gap: 14px; padding: 14px 16px; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .video { padding: 0; overflow: hidden; background: #000; }
+  .video img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #000; }
+  .state { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .badge { font-weight: 750; font-size: 20px; letter-spacing: .5px; }
+  .phase { color: var(--muted); font-size: 14px; }
+  .reason { font-size: 16px; margin-top: 6px; }
+  .note { color: var(--amber); margin-top: 4px; min-height: 1em; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-variant-numeric: tabular-nums; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .big { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .unit { font-size: 15px; color: var(--muted); font-weight: 500; }
+  canvas { width: 100%; display: block; }
+  .events { max-height: 230px; overflow: auto; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .events div { padding: 3px 0; border-bottom: 1px solid #222832; }
+  .events .t { color: var(--muted); display: inline-block; width: 56px; }
+  .events .s { font-weight: 650; display: inline-block; min-width: 92px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  td, th { text-align: left; padding: 3px 4px; border-bottom: 1px solid #222832; }
+  th { color: var(--muted); font-weight: 500; }
+  .pad { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; justify-content: center; user-select: none; }
+  .pad button { padding: 12px 0; font-size: 18px; touch-action: none; }
+  .err { color: var(--red); white-space: pre-wrap; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .maptools { float: right; margin-top: -4px; }
+  .maptools button { padding: 2px 9px; font-size: 11.5px; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .trials span { display: inline-block; padding: 1px 7px; border-radius: 6px; margin: 2px 4px 0 0; font-size: 12px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { header { padding: 8px 12px; } main { padding: 12px; } .big { font-size: 28px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CareBot <span>· navigation</span></h1>
+  <span class="pill" id="conn">connecting…</span>
+  <span class="pill">battery <b id="bat">–</b></span>
+  <span class="pill" id="motorsPill">motors <b>off</b></span>
+  <span class="spacer"></span>
+  <button class="start" onclick="send({action:'start'})" title="Find the patient (a person) and drive to them">Start</button>
+  <button onclick="send({action:'test_goal'})" title="Drive to a point 2 m straight ahead, around obstacles - no person needed">Obstacle test (2 m)</button>
+  <button onclick="send({action:'home'})" title="Drive back to the dispenser: the spot where the robot was switched on (or Reset map was pressed). Happens by itself after the patient says thank you.">Return to dispenser</button>
+  <button class="stop" onclick="send({action:'stop'})" title="Space bar">STOP</button>
+  <button id="motorsBtn" onclick="send({action:'motors', on: !S.motors_enabled})">Motors: off</button>
+  <button onclick="send({action:'reset'})" title="Clear the obstacle memory and odometry (only when stopped)">Reset map</button>
+</header>
+<main>
+  <div class="col">
+    <div class="card video" style="position:relative"><img id="video" src="/video" alt="">
+      <div id="noVideo" class="muted" style="display:none; position:absolute; inset:0; align-items:center; justify-content:center">camera stream unavailable - retrying…</div></div>
+    <div class="card" id="lock" style="display:none; border-color:#8a2f2a; background:#2a1716; font-size:16px; font-weight:600"></div>
+    <div class="card" id="alerts" style="display:none; border-color:#f0574f; background:#2a1716"></div>
+    <div class="card">
+      <div class="state"><span class="badge" id="state">–</span><span class="phase" id="phase"></span>
+        <span class="spacer"></span><span class="muted" id="trial"></span></div>
+      <div class="reason" id="reason">–</div>
+      <div class="note" id="note"></div>
+      <div class="trials" id="trials"></div>
+    </div>
+    <div class="card"><h2>Decision log</h2><div class="events" id="events"></div></div>
+  </div>
+  <div class="col">
+    <div class="grid2">
+      <div class="card">
+        <h2>Local map
+          <span class="maptools"><button id="map3dBtn" onclick="toggle3d()">top view</button><button
+            onclick="zoomView(0.85)" title="closer">+</button><button onclick="zoomView(1.18)" title="farther">−</button><button
+            onclick="resetView()">reset view</button></span></h2>
+        <canvas id="radar" height="420"></canvas>
+        <div class="legend">
+          <span><i style="background:#7cc4ff"></i>lidar, now</span>
+          <span><i style="background:#3d78d8"></i>lidar, remembered</span>
+          <span><i style="background:var(--orange)"></i>distance sensor, remembered</span>
+          <span><i style="background:#ffd23c"></i>camera: recognised thing (~ = distance estimated)</span>
+          <span><i style="background:var(--magenta)"></i>patient</span>
+          <span><i style="background:var(--cyan)"></i>A* path / corridor</span>
+          <span><i style="background:#3ecf6e66"></i>distance beam</span>
+          <span><i style="background:#ffffff55"></i>last gap scan</span>
+        </div>
+      </div>
+      <div class="col" style="gap:14px">
+        <div class="card">
+          <h2>Distance sensor (front)</h2>
+          <div><span class="big" id="tof">–</span> <span class="unit">mm</span> <span id="tofZone" class="pill"></span></div>
+          <canvas id="tofBar" height="34"></canvas>
+          <canvas id="tofChart" height="90"></canvas>
+          <div class="muted" id="tofInfo"></div>
+          <div id="tofAimRow" style="display:none; margin-top:6px; font-size:11.5px">
+            <span id="tofAim" class="muted"></span>
+            <button id="aimBtn" style="margin-left:6px" onclick="send({action:'aim_reset'})"
+                    title="Press after turning the sensor on its bracket: the robot then measures afresh where it looks (it compares the sensor with the lidar at a few dozen places as it moves).">Check again</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Lidar (360°)</h2>
+          <div class="kv" id="lidar"></div>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+            <button id="lidarCal" onclick="send({action:'lidar_calibrate', cancel: !!(S.lidar || {}).calibrating})"
+                    title="Finds which way the lidar faces on the robot. Put the robot where things stand 0.2-1.4 m around it, press, then turn it by hand a little at a time through a full circle, letting it rest a second at each step.">Calibrate direction</button>
+          </div>
+          <div class="muted" id="lidarNote" style="font-size:11.5px; margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <h2>Patient (camera)</h2>
+          <div class="kv" id="patient"></div>
+        </div>
+        <div class="card" id="uwbCard" style="display:none">
+          <h2>Patient's UWB tag</h2>
+          <div class="kv" id="uwb"></div>
+          <div style="margin-top:6px">
+            <button id="uwbSurvey" onclick="send({action:'uwb_survey', cancel: !!((S.uwb || {}).survey || {}).active})"
+              title="No tape measure needed. Put the robot on its start mark, wear the tag, press this, then stand still at 8 different spots in front of the robot (1 to 3.5 m away, left, right, near and far) until it says 'got it' each time. The spot where the robot stands becomes the start mark.">Find the anchors</button>
+            <span class="muted" id="uwbSurveyNote" style="margin-left:6px"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Patient's watch</h2>
+          <div class="kv" id="watch"></div>
+          <canvas id="watchChart" height="50"></canvas>
+          <div class="muted" style="font-size:11.5px">Wi-Fi signal gives rough proximity only, not direction - the camera finds the direction.</div>
+        </div>
+        <div class="card">
+          <h2>Voice</h2>
+          <div class="kv" id="voice"></div>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+            <select id="voiceKey"></select>
+            <button onclick="send({action:'say', key: $('voiceKey').value})" title="Play this sentence on the robot's speaker">Say it</button>
+            <button id="voiceBtn" onclick="send({action:'voice', on: !(S.voice || {}).enabled})">Mute</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Conversation</h2>
+          <div class="kv" id="dialogInfo"></div>
+          <div id="dialogLog" style="margin:8px 0; max-height:190px; overflow-y:auto; font-size:13px; line-height:1.45"></div>
+          <form onsubmit="heard(); return false" style="display:flex; gap:6px">
+            <input id="heardText" autocomplete="off" placeholder="Type what the patient says…" style="flex:1; min-width:0; font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 9px">
+            <button>Send</button>
+          </form>
+          <div id="quickSay" style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap"></div>
+          <div class="muted" style="font-size:11.5px; margin-top:6px">Stands in for the microphone: the robot answers typed sentences exactly as it would spoken ones.</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>IMU · heading, tilt, bumps</h2>
+        <div style="display:flex; gap:12px; align-items:center">
+          <canvas id="dial" height="150" style="width:150px; flex:none"></canvas>
+          <div class="kv" id="imu" style="flex:1"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Odometry trail</h2>
+        <canvas id="trail" height="220"></canvas>
+        <div class="muted" id="poseInfo"></div>
+      </div>
+      <div class="card">
+        <h2>Camera detections</h2>
+        <table><thead><tr><th>label</th><th>conf</th><th>bearing</th><th>est. dist</th><th>role</th></tr></thead>
+          <tbody id="dets"></tbody></table>
+        <div class="muted" id="detInfo" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h2>System</h2>
+        <div class="kv" id="sys"></div>
+        <div class="err" id="errs"></div>
+      </div>
+      <div class="card">
+        <h2>Manual drive (when stopped, motors on)</h2>
+        <div class="pad">
+          <span></span><button data-v="90" data-w="0">▲</button><span></span>
+          <button data-v="0" data-w="60">◀</button><button onclick="send({action:'stop'})">■</button><button data-v="0" data-w="-60">▶</button>
+          <span></span><button data-v="-70" data-w="0">▼</button><span></span>
+        </div>
+        <div class="muted" style="margin-top:8px; text-align:center">hold a button · arrow keys · space = stop</div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+"use strict";
+let S = {};
+const $ = id => document.getElementById(id);
+const STATE_COLORS = { SEARCH: "#4c8dff", APPROACH: "#3ecf6e", AVOID: "#ff9a3c", ARRIVED: "#ffffff",
+                       LOST: "#b48cff", STUCK: "#f0574f", HALTED: "#f0574f", IDLE: "#8b95a3", HOME: "#ffffff" };
+const fmt = (v, d = 0, u = "") => (v === null || v === undefined || Number.isNaN(v)) ? "–" : (+v).toFixed(d) + u;
+const signed = (v, d = 0, u = "") => (v === null || v === undefined) ? "–" : ((v > 0 ? "+" : "") + (+v).toFixed(d) + u);
+
+async function send(cmd) {
+  try {
+    const r = await fetch("/api/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cmd) });
+    const j = await r.json();
+    S.running = j.running; S.motors_enabled = j.motors_enabled; renderHeader();
+  } catch (e) { /* shown by the poller */ }
+}
+
+let lastUptime = null, wasDown = false;
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    S = await r.json();
+    // the robot's program restarted, or the link dropped: the old video connection is
+    // dead and the browser does not notice, so open a new one
+    if (wasDown || (lastUptime != null && S.uptime < lastUptime)) $("video").src = "/video?" + Date.now();
+    lastUptime = S.uptime; wasDown = false;
+    $("conn").textContent = "live"; $("conn").style.borderColor = "#2d6b41";
+    render();
+  } catch (e) {
+    wasDown = true;
+    $("conn").textContent = "disconnected"; $("conn").style.borderColor = "#8a2f2a";
+  }
+  setTimeout(poll, 250);
+}
+
+function setupCanvas(c) {
+  // the CSS height comes from the original height attribute, read once: setting
+  // c.height below rewrites that attribute, and re-reading it would grow the
+  // canvas by the display scale on every update (125% / 150% screens)
+  if (!c.dataset.h) c.dataset.h = c.getAttribute("height");
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.dataset.h;
+  c.style.height = h + "px";
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+
+function renderHeader() {
+  const m = S.motors_enabled;
+  $("motorsBtn").textContent = "Motors: " + (m ? "ON" : "off");
+  $("motorsBtn").className = m ? "on" : "";
+  $("motorsPill").innerHTML = "motors <b>" + (m ? "ON" : "off (dry run)") + "</b>";
+  $("motorsPill").style.borderColor = m ? "#3ecf6e" : "#5a4a20";
+}
+
+function render() {
+  renderHeader();
+  const cfg = S.cfg || {}, P = S.planner || {};
+  const b = S.battery;
+  $("bat").textContent = fmt(b, 2, " V") + (b > cfg.BATTERY_MAX_V ? " (charger - no driving)" : "");
+  $("bat").style.color = (b < cfg.BATTERY_MIN_V || b > cfg.BATTERY_MAX_V) ? "var(--red)" : b < cfg.BATTERY_WARN_V ? "var(--amber)" : "var(--green)";
+
+  // why the robot cannot drive right now (pressing Start again will not help)
+  const locks = [];
+  if (b > cfg.BATTERY_MAX_V) locks.push(`⛔ Driving locked: power input ${fmt(b, 1)} V - that's the charger; drive on the battery pack`);
+  if (!S.motors_enabled) locks.push("⛔ Driving locked: Motors are OFF - press 'Motors: ON' to allow driving");
+  if (S.errors && S.errors.wheels) locks.push("⛔ " + S.errors.wheels);
+  if (S.errors && S.errors.traction) locks.push("⛔ " + S.errors.traction + " The run was stopped: with one wheel idle the robot curves away from where it steers.");
+  if (S.camera && !S.camera.ok && S.camera.error) locks.push("⛔ Camera: " + S.camera.error + " The robot cannot find the patient without it.");
+  const aim = (S.tof || {}).aim;                       // the sensor's bracket has been pushed aside
+  if (aim && aim.known && aim.off)
+    locks.push(`⚠ The front distance sensor looks about ${Math.abs(Math.round(aim.deg))}° to the ${aim.deg > 0 ? "LEFT" : "RIGHT"} of straight ahead (compared with the lidar at ${aim.n} places). Turn it straight on its bracket - in the camera picture its glow should sit between the two yellow lines - then press 'Check again' on the Distance sensor card. Until then the robot sees low things in the wrong place and can steer into them.`);
+  // the usual reason for "stuck" with nothing in the way: the front sensor itself is covered
+  const T0 = S.tof || {}, near = (T0.history || []).map(h => h[1]);
+  if (T0.ok && near.length > 20 && Math.max(...near) < cfg.STOP_MM && !P.person_ahead && P.state !== "ARRIVED")
+    locks.push(`⚠ The front distance sensor reads ${fmt(T0.mm)} mm (below ${cfg.STOP_MM}): the robot will not drive forward. If nothing stands that close, look for a cable or part in front of the sensor, or a sensor pointing at the floor.`);
+  if (b != null && b < cfg.MOTOR_POWER_MIN_V) locks.push(`⚠ Motor supply ${fmt(b, 2)} V is very low; the wheels may not turn. Check the battery and its connection to the GoPiGo jack. This warning does not disable driving.`);
+  else if (b && b < cfg.BATTERY_WARN_V && b <= cfg.BATTERY_MAX_V) locks.push(cfg.LOW_BATTERY_PAUSE && b < cfg.BATTERY_MIN_V
+      ? `⏸ Battery ${fmt(b, 2)} V is below ${cfg.BATTERY_MIN_V} V - the robot pauses and carries on when it recovers`
+      : `⚠ Battery ${fmt(b, 2)} V is low - the robot keeps driving, but slowly; fresh batteries (8 x AA) drive normally`);
+  if (S.undervolt) locks.push(S.motors_enabled && cfg.STOP_ON_UNDERVOLT !== false
+      ? "⏸ The Raspberry Pi's power is dipping - motors pause until it recovers"
+      : "⚠ The Raspberry Pi's power is dipping; planning continues");
+  if (P.power_paused && !locks.some(l => l.startsWith("⏸"))) locks.push("⏸ Paused for low power - resuming once the voltage holds");
+  $("lock").style.display = locks.length ? "block" : "none";
+  $("lock").innerHTML = locks.map(escapeHtml).join("<br>");
+
+  // decision
+  $("state").textContent = P.state || "–";
+  $("state").style.color = STATE_COLORS[P.state] || "#fff";
+  $("phase").textContent = (P.phase ? "· " + P.phase : "") + (S.test_mode ? "  · OBSTACLE TEST (point 2 m ahead)" : "")
+    + (S.returning ? "  · GOING BACK TO THE DISPENSER" : "");
+  $("reason").textContent = P.reason || "";
+  $("note").textContent = P.note || "";
+  const M = S.mission || {};
+  const call = M.n ? `call #${M.n} (${M.source}, ${fmt(M.age, 0)} s ago)` : "";
+  $("trial").textContent = [call, P.trial_elapsed != null ? "trial " + fmt(P.trial_elapsed, 1, " s") : (S.running ? "" : "stopped"),
+                            S.running && !S.motors_enabled ? "dry run - planning only" : ""].filter(Boolean).join(" · ");
+  $("trials").innerHTML = (P.trials || []).map(t =>
+    `<span style="background:${t.success ? "#1d3b27" : "#4a1d1b"}">${t.time_s}s · ${t.dist_mm}mm</span>`).join("");
+  $("events").innerHTML = (P.events || []).slice().reverse().map(e =>
+    `<div><span class="t">${fmt(e[0] - (S.t || 0), 1)}s</span><span class="s" style="color:${STATE_COLORS[e[1]] || "#fff"}">${e[1]}${e[2] ? "/" + e[2] : ""}</span> ${escapeHtml(e[3])}</div>`).join("");
+
+  renderTof(cfg, P);
+  renderLidar(cfg, P);
+  renderPatient(P);
+  renderWatch();
+  renderVoice();
+  renderDialog();
+  renderUwb();
+  renderImu(cfg, P);
+  renderRadar(cfg, P);
+  renderTrail(P);
+  renderDets();
+  renderSys();
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+function tofZone(cfg, mm, ok, personAhead) {
+  if (!ok || mm == null) return ["no reading", "var(--muted)"];
+  if (personAhead) return ["patient", "var(--magenta)"];
+  if (mm >= cfg.TOF_MAX_MM) return ["clear", "var(--green)"];
+  if (mm < cfg.STOP_MM) return ["STOP zone", "var(--red)"];
+  if (mm < cfg.SLOW_MM) return ["slow zone", "var(--amber)"];
+  return ["clear", "var(--green)"];
+}
+
+function renderTof(cfg, P) {
+  const T = S.tof || {};
+  // (a cable the robot drags in front of the sensor: the reading is shown, but not used)
+  const [zone, color] = P.sensor_covered ? ["covered · not used", "var(--muted)"] : tofZone(cfg, T.mm, T.ok, P.person_ahead);
+  $("tof").textContent = T.mm == null ? "–" : (T.mm >= cfg.TOF_MAX_MM ? ">" + cfg.TOF_MAX_MM : T.mm);
+  $("tof").style.color = color;
+  $("tofZone").textContent = zone; $("tofZone").style.borderColor = color;
+  $("tofInfo").textContent = `${fmt(T.rate, 1)} readings/s · age ${fmt(T.age, 2)} s · errors ${T.errors || 0}` + (T.error ? " · " + T.error : "");
+  // where the sensor looks, measured against the lidar while the robot moves about
+  const A = T.aim, steering = (S.lidar || {}).steering;
+  $("tofAimRow").style.display = A && steering ? "" : "none";
+  if (A && steering) {
+    const side = A.deg > 0 ? "LEFT" : "RIGHT", deg = Math.abs(Math.round(A.deg || 0));
+    $("tofAim").textContent = !A.known ? `Direction: being checked against the lidar (${A.n} of ${A.need} places)`
+      : A.off ? `Direction: ${deg}° to the ${side} ✗ - turn the sensor straight`
+      : `Direction: straight ahead ✓ (${deg}° off, ${A.n} places)`;
+    $("tofAim").style.color = A.known && A.off ? "var(--red)" : A.known ? "var(--green)" : "";
+    $("aimBtn").style.display = A.known ? "" : "none";
+  }
+  // bar with thresholds
+  let [g, w, h] = setupCanvas($("tofBar"));
+  const max = cfg.TOF_MAX_MM || 2000, X = mm => 4 + (w - 8) * Math.min(mm, max) / max;
+  g.fillStyle = "#222832"; g.fillRect(4, 10, w - 8, 12);
+  if (T.mm != null) { g.fillStyle = color.startsWith("var") ? getComputedStyle(document.body).getPropertyValue(color.slice(4, -1)) : color; g.fillRect(4, 10, X(T.mm) - 4, 12); }
+  [["stop", cfg.STOP_MM, "#f0574f", 34], ["arrive", cfg.ARRIVE_MM, "#e85ce8", 8], ["slow", cfg.SLOW_MM, "#f5b335", 34]].forEach(([n, v, c, ty]) => {
+    g.fillStyle = c; g.fillRect(X(v) - 1, 8, 2, 16); g.font = "10px system-ui"; g.fillText(n, X(v) + 3, ty);
+  });
+  // history chart (last 6 s)
+  [g, w, h] = setupCanvas($("tofChart"));
+  const hist = T.history || [], span = 6;
+  g.strokeStyle = "#2a313b"; g.lineWidth = 1;
+  for (let mm = 500; mm < max; mm += 500) { const y = h - h * mm / max; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = "#f0574f88"; const ys = h - h * cfg.STOP_MM / max; g.beginPath(); g.moveTo(0, ys); g.lineTo(w, ys); g.stroke();
+  g.strokeStyle = "#35d0e0"; g.lineWidth = 2; g.beginPath();
+  hist.forEach(([dt, mm], i) => { const x = w + (dt / span) * w, y = h - h * Math.min(mm, max) / max; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+  g.fillStyle = "#8b95a3"; g.font = "10px system-ui"; g.fillText("6 s", 2, 10); g.fillText("now", w - 22, 10);
+}
+
+function renderLidar(cfg, P) {
+  const Ld = S.lidar || {}, M = Ld.mount || {};
+  let rows;
+  if (!Ld.present) rows = [["status", "not in use" + (Ld.error ? " · " + Ld.error : "")]];
+  else rows = [
+    ["status", Ld.ok ? `${fmt(Ld.hz, 1)} turns/s · ${(Ld.points || []).length} points · ${Ld.health || ""}` : "NOT WORKING · " + (Ld.error || "starting…")],
+    ["clear ahead", Ld.front == null ? "–" : (Ld.front >= cfg.TOF_MAX_MM ? "> " + fmt(cfg.TOF_MAX_MM / 1000, 1) + " m" : fmt(Ld.front, 0, " mm")) + " across the robot's width"],
+    ["used for driving", Ld.steering ? "yes" : M.known ? "no" : "no - direction on the robot not calibrated yet"],
+    ["mounting", M.known ? `0° mark at ${signed(M.yaw, 1, "°")} · ${fmt(M.x)} mm ahead of the axle (${M.source})` : "unknown"],
+    ["device", (Ld.model || "–") + (Ld.restarts ? ` · ${Ld.restarts} restarts` : "")],
+  ];
+  $("lidar").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${escapeHtml(v)}</div>`).join("");
+  $("lidarCal").textContent = Ld.calibrating ? "Cancel calibration" : "Calibrate direction";
+  $("lidarCal").disabled = !Ld.present || !Ld.ok;
+  $("lidarNote").textContent = Ld.calib_note || (Ld.present && Ld.ok && !M.known
+    ? "Until calibrated, the points on the map are drawn as if the lidar's 0° mark faced forward." : "");
+}
+
+function renderPatient(P) {
+  const D = (S.detector || {}).dets || [];
+  const pt = D.find(d => d.role === "patient");
+  const rows = [
+    ["camera", pt ? `person ${Math.round(pt.conf * 100)}% · ${signed(pt.bearing, 0, "°")} · ${pt.posture || ""}` : "no person in this frame"],
+    ["box distance", pt && pt.dist_mm ? fmt(pt.dist_mm / 1000, 2, " m") + (pt.truncated ? " (box cut off)" : "") : "–"],
+    ["remembered at", P.goal_rel == null ? "–" : `${signed(P.goal_rel, 0, "°")} · ${P.goal_dist ? fmt(P.goal_dist / 1000, 2, " m") : "dist ?"}` +
+      (P.goal_dist && P.goal_src ? ` (${{ lidar: "measured by lidar", sensor: "measured by distance sensor", camera: "estimated from the camera", uwb: "from the UWB tag" }[P.goal_src] || P.goal_src})` : "")],
+    ["last seen", P.goal_age == null ? "never" : fmt(P.goal_age, 1, " s ago")],
+    ["beam on patient", P.person_ahead ? "yes (distance sensor sees them)" : "no"],
+  ];
+  $("patient").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${escapeHtml(v)}</div>`).join("");
+}
+
+function renderUwb() {
+  const U = S.uwb || {};
+  $("uwbCard").style.display = U.enabled ? "block" : "none";
+  if (!U.enabled) return;
+  const live = U.packet_age != null && U.packet_age < 2;
+  const placed = Object.keys(U.anchors || {}), sv = U.survey || {};
+  const ids = [...new Set(placed.concat(Object.keys(U.ranges || {})))].sort();
+  // the tag's own position is shown all the time, also while the camera has the patient
+  let pos = "–";
+  if (U.map_xy) {
+    const [x, y] = U.map_xy, [rx, ry] = U.rel || [0, 0];
+    pos = `<b>x ${fmt(x / 1000, 2)} m · y ${fmt(y / 1000, 2)} m</b> from the start mark (x ahead, y left) · ` +
+      `${fmt(Math.hypot(rx, ry) / 1000, 2)} m from the robot at ${signed(Math.atan2(ry, rx) * 180 / Math.PI, 0, "°")} · fit ±${fmt(U.err)} mm`;
+  } else if (U.room_xy) {
+    const ids0 = placed.slice().sort();
+    pos = `<b>x ${fmt(U.room_xy[0] / 1000, 2)} m · y ${fmt(U.room_xy[1] / 1000, 2)} m</b> from anchor ${ids0[0]} (x towards anchor ${ids0[1]}) · fit ±${fmt(U.err)} mm` +
+      ` · <span style='color:var(--amber)'>the robot's own place among the anchors is not set yet</span>`;
+  } else if (!placed.length) pos = "<span style='color:var(--amber)'>anchors not placed yet - press Find the anchors</span>";
+  const cam = U.camera_xy ? `x ${fmt(U.camera_xy[0] / 1000, 2)} m · y ${fmt(U.camera_xy[1] / 1000, 2)} m (${U.camera_src}) · ` +
+    `<span style="color:${U.camera_diff > 600 ? "var(--amber)" : "var(--green)"}">${fmt(U.camera_diff / 10, 0)} cm from the tag</span>`
+    : (U.map_xy ? "does not see the patient now" : "–");
+  const rows = [
+    ["tag", live ? `<span style="color:var(--green)">sending</span> (${U.packets} packets)` : (U.packets ? `silent for ${fmt(U.packet_age, 0)} s` : "nothing received yet")],
+    ["distances", ids.length ? ids.map(k => `${k}: ${U.ranges && U.ranges[k] != null ? fmt(U.ranges[k] / 1000, 2, " m") : "<span style='color:var(--amber)'>–</span>"}`).join(" · ") : "–"],
+    ["tag position", pos],
+    ["camera + lidar", cam],
+    ["anchors", placed.length ? placed.sort().map(k => `${k}: ${fmt(U.anchors[k][0] / 1000, 1)}, ${fmt(U.anchors[k][1] / 1000, 1)}, ${fmt(U.anchors[k][2] / 1000, 1)} m`).join(" · ") +
+      ` (${{ survey: "found by walking", tape: "from config.py", tag: "measured with the tag held at each anchor" }[U.source] || U.source})` : "–"],
+    ["status", escapeHtml(U.note || (live ? "ok" : "")) + (U.unknown && U.unknown.length ? ` · not placed: ${escapeHtml(U.unknown.join(", "))}` : "") + (U.rejected ? ` · ${U.rejected} dropped` : "")],
+  ];
+  $("uwb").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  $("uwbSurvey").textContent = sv.active ? "Cancel" : "Find the anchors";
+  $("uwbSurveyNote").textContent = sv.active ? `spot ${(sv.spots || []).length + 1} of ${sv.need}: ${sv.note}` : (sv.note || "");
+  $("uwbSurveyNote").style.color = sv.failed ? "var(--amber)" : "";
+}
+
+const QUICK = ["CareBot, come here", "thank you", "later", "what is it?", "yes", "help", "stop"];
+function heard(text) {
+  const box = $("heardText"), t = (text || box.value).trim();
+  if (!t) return;
+  send({ action: "hear", text: t, source: "dashboard" });
+  if (!text) box.value = "";
+}
+
+function renderDialog() {
+  const D = S.dialog || {};
+  const mode = D.listening ? `<span style="color:var(--green)">with the patient</span> - understands replies directly`
+    : `waiting - say “CareBot” first (stop and help always work)`;
+  const rows = [["listening", mode], ["delivery", escapeHtml(D.status || "–") + (D.remind_in != null ? ` <span class="muted">(${D.remind_in} s)</span>` : "")]];
+  $("dialogInfo").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  const who = { patient: ["Patient", "var(--blue)"], robot: ["CareBot", "var(--green)"], note: ["", "var(--muted)"] };
+  const log = $("dialogLog"), html = (D.log || []).map(([dt, w, text]) => {
+    const [name, color] = who[w] || who.note;
+    return `<div style="color:${w === "note" ? color : "inherit"}">${name ? `<b style="color:${color}">${name}:</b> ` : "· "}${escapeHtml(text)}</div>`;
+  }).join("") || `<span class="muted">nothing said yet</span>`;
+  if (log.dataset.html !== html) { log.dataset.html = html; log.innerHTML = html; log.scrollTop = log.scrollHeight; }
+  const q = $("quickSay");
+  if (!q.children.length) QUICK.forEach(t => { const b = document.createElement("button"); b.textContent = t; b.style.fontSize = "12px"; b.onclick = () => heard(t); q.appendChild(b); });
+  const A = D.alerts || [], box = $("alerts");
+  box.style.display = A.length ? "block" : "none";
+  const ah = A.map(a => `<div style="display:flex; gap:10px; align-items:center; margin:2px 0"><b style="color:var(--red)">${a.kind === "help" ? "HELP" : "CAREGIVER"}</b><span style="flex:1">${escapeHtml(a.text)} <span class="muted">${a.age} s ago</span></span><button onclick="send({action:'ack_alert', id:${a.id}})">Acknowledge</button></div>`).join("");
+  if (box.dataset.html !== ah) { box.dataset.html = ah; box.innerHTML = ah; }
+}
+
+function renderVoice() {
+  const V = S.voice || {};
+  const status = !V.ok ? `<span style="color:var(--amber)">no speaker</span> ${escapeHtml(V.error || "")}`
+    : !V.enabled ? "muted" : V.speaking ? `<span style="color:var(--green)">speaking…</span>` : `ready (${escapeHtml(V.device || "")})`;
+  const rows = [
+    ["speaker", status],
+    ["last said", V.text ? `“${escapeHtml(V.text)}” <span class="muted">${fmt(V.age, 0)} s ago</span>` : "nothing yet"],
+  ];
+  $("voice").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  $("voiceBtn").textContent = V.enabled ? "Mute" : "Unmute";
+  const sel = $("voiceKey"), keys = V.phrases || [];
+  if (sel.options.length !== keys.length) sel.innerHTML = keys.map(k => `<option>${k}</option>`).join("");
+}
+
+function renderWatch() {
+  const W = S.watch || {};
+  const online = W.age != null && W.age < 6;
+  const prox = W.rssi == null ? "–" : W.rssi > -50 ? "very near" : W.rssi > -62 ? "near" : W.rssi > -72 ? "same area" : "far";
+  const rows = [
+    ["connection", online ? `<span style="color:var(--green)">online</span> (${fmt(W.age, 1)} s ago)` : (W.age < 9000 ? `offline (${fmt(W.age, 0)} s)` : "never connected")],
+    ["robot signal", W.rssi == null ? "–" : `${W.rssi} dBm · ${prox} · ≈${fmt(W.est_m, 1)} m (rough)`],
+    ["calls", (W.calls || []).slice().reverse().map(([dt, what]) => `${-dt}s ago: ${escapeHtml(what)}`).join("<br>") || "none yet"],
+  ];
+  $("watch").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  const [g, w, h] = setupCanvas($("watchChart")), hist = W.hist || [], span = 60;
+  g.strokeStyle = "#2a313b"; g.beginPath(); g.moveTo(0, h - 1); g.lineTo(w, h - 1); g.stroke();
+  g.strokeStyle = "#e85ce8"; g.lineWidth = 2; g.beginPath();
+  hist.forEach(([dt, r], i) => { const x = w + (dt / span) * w, y = h - h * Math.max(0, Math.min(1, (r + 90) / 60)); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke(); g.fillStyle = "#5b6573"; g.font = "10px system-ui"; g.fillText("-30 dBm", 2, 10); g.fillText("-90", 2, h - 4); g.fillText("60 s", w - 26, 10);
+}
+
+function renderImu(cfg, P) {
+  const I = S.imu || {}, pose = S.pose || {};
+  const rows = [
+    ["heading", fmt(pose.yaw, 1, "°") + " (" + (pose.source || "?") + ")"],
+    ["turn rate", fmt(I.rate, 1, " °/s")],
+    ["tilt", `<span style="color:${I.tilt > cfg.TILT_STOP_DEG ? "var(--red)" : "inherit"}">${fmt(I.tilt, 1, "°")}</span> (stop > ${cfg.TILT_STOP_DEG}°)`],
+    ["accel", `${fmt(I.lin_acc, 2, " m/s²")} (bump > ${cfg.BUMP_MS2})`],
+    ["last bump", I.bump_age != null && I.bump_age < 900 ? `${fmt(I.bump_mag, 1)} m/s², ${fmt(I.bump_age, 1)} s ago` : "none"],
+    ["calibration", I.calib ? `sys ${I.calib[0]} gyro ${I.calib[1]} acc ${I.calib[2]}` : "–"],
+    ["rate", fmt(I.hz, 0, " Hz") + (I.ok ? "" : " · NOT OK")],
+  ];
+  $("imu").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("") +
+    (pose.sign_note ? `<div></div><div class="muted">${escapeHtml(pose.sign_note)}</div>` : "") +
+    (I.error ? `<div></div><div class="err">${escapeHtml(I.error)}</div>` : "");
+  const [g, w, h] = setupCanvas($("dial"));
+  const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 8;
+  g.strokeStyle = "#2a313b"; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI); g.stroke();
+  for (let a = 0; a < 360; a += 30) {
+    const t = (a - 90) * Math.PI / 180;
+    g.beginPath(); g.moveTo(cx + Math.cos(t) * (r - 6), cy + Math.sin(t) * (r - 6)); g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); g.stroke();
+  }
+  const ang = deg => (-deg - 90) * Math.PI / 180;     // CCW-positive heading, 0 = up
+  if (P.goal_rel != null) {
+    const t = ang((pose.yaw || 0) + P.goal_rel);
+    g.strokeStyle = "#e85ce8"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); g.stroke(); g.setLineDash([]);
+  }
+  const t = ang(pose.yaw || 0);
+  g.strokeStyle = "#35d0e0"; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t) * (r - 10), cy + Math.sin(t) * (r - 10)); g.stroke();
+  g.fillStyle = "#8b95a3"; g.font = "10px system-ui"; g.textAlign = "center"; g.fillText("start", cx, 16); g.textAlign = "left";
+}
+
+// One colour per sensor, in both views of the map
+const COL = { lidar: "#7cc4ff", lidarOld: "#3d78d8", tof: "#ff9a3c", cam: "#ffd23c", person: "#a6e3b6",
+              patient: "#e85ce8", path: "#35d0e0" };
+const VIEW0 = { az: 20, el: 30, dist: 4300 };
+const view = Object.assign({ on: true }, VIEW0);
+try { Object.assign(view, JSON.parse(localStorage.getItem("carebotMapView") || "{}")); } catch (e) { /* first visit */ }
+function saveView() { try { localStorage.setItem("carebotMapView", JSON.stringify(view)); } catch (e) { /* private window */ } }
+function redrawMap() { if (S && S.planner) renderRadar(S.cfg || {}, S.planner); }
+function toggle3d() { view.on = !view.on; saveView(); redrawMap(); }
+function resetView() { Object.assign(view, VIEW0); saveView(); redrawMap(); }
+function zoomView(k) { view.dist = Math.max(1500, Math.min(12000, view.dist * k)); saveView(); redrawMap(); }
+
+function renderRadar(cfg, P) {
+  const cv = $("radar");
+  $("map3dBtn").textContent = view.on ? "top view" : "3D view";
+  cv.style.touchAction = view.on ? "none" : ""; cv.style.cursor = view.on ? "grab" : "";
+  if (view.on) return renderRadar3d(cfg, P);
+  const [g, w, h] = setupCanvas(cv);
+  const cx = w / 2, cy = h * 0.62, R = Math.min(w / 2, cy) - 6, range = 2500, k = R / range;
+  const S2 = (x, y) => [cx - y * k, cy - x * k];      // robot frame: x forward (up), y left
+  const dir = (deg, r) => S2(r * Math.cos(deg * Math.PI / 180), r * Math.sin(deg * Math.PI / 180));
+  g.strokeStyle = "#232a33"; g.lineWidth = 1; g.fillStyle = "#5b6573"; g.font = "10px system-ui";
+  for (let rr = 500; rr <= range; rr += 500) { g.beginPath(); g.arc(cx, cy, rr * k, 0, 2 * Math.PI); g.stroke(); g.fillText(rr / 1000 + " m", cx + 3, cy - rr * k + 11); }
+  // last gap scan
+  const sc = P.scan;
+  if (sc && S.t - sc.t < 20) {
+    sc.bins.forEach(([a, mm]) => {
+      const [x, y] = dir(sc.center_rel + a, Math.min(mm || 0, range));
+      g.strokeStyle = a === sc.chosen ? "#3ecf6e" : "#ffffff30"; g.lineWidth = a === sc.chosen ? 3 : 1;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke();
+    });
+  }
+  // camera field of view + labelled obstacles from the camera
+  const hf = (cfg.CAMERA_HFOV || 54) / 2;
+  g.strokeStyle = "#ffffff18"; [hf, -hf].forEach(a => { const [x, y] = dir(a, range); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); });
+  (S.visual || []).forEach(([lo, hi, lab]) => {
+    g.strokeStyle = "#ff9a3c"; g.lineWidth = 5; g.beginPath();
+    for (let a = lo; a <= hi + 0.01; a += 1) { const [x, y] = dir(a, range * 0.93); a === lo ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke(); const [lx, ly] = dir((lo + hi) / 2, range * 0.82); g.fillStyle = "#ff9a3c"; g.fillText(lab, lx - 12, ly);
+  });
+  // distance beam
+  const T = S.tof || {};
+  if (T.mm != null) {
+    const mm = Math.min(T.mm, range), half = cfg.TOF_HALF_FOV || 12.5;
+    const col = P.person_ahead ? "232,92,232" : T.mm < cfg.STOP_MM ? "240,87,79" : T.mm < cfg.SLOW_MM ? "245,179,53" : "62,207,110";
+    const [sx, sy] = S2(90, 0);
+    g.fillStyle = `rgba(${col},0.22)`; g.beginPath(); g.moveTo(sx, sy);
+    for (let a = -half; a <= half; a += 2.5) { const [x, y] = S2(90 + mm * Math.cos(a * Math.PI / 180), mm * Math.sin(a * Math.PI / 180)); g.lineTo(x, y); }
+    g.closePath(); g.fill();
+  }
+  // remembered obstacles, coloured by the sensor that saw them
+  (P.map || []).forEach(([x, y, src]) => { const [px, py] = S2(x, y); g.fillStyle = src ? COL.lidarOld : COL.tof; g.fillRect(px - 1.5, py - 1.5, 3, 3); });
+  // what the lidar sees right now (dimmer while it is not used for driving)
+  const Ld = S.lidar || {};
+  g.fillStyle = Ld.steering ? COL.lidar : COL.lidar + "77";
+  (Ld.points || []).forEach(([x, y]) => { const [px, py] = S2(x, y); g.fillRect(px - 1, py - 1, 2, 2); });
+  // what the camera recognised, placed at the distance the lidar measured (dashed: estimated)
+  (S.objects || []).forEach(([label, role, conf, x, y, ow, oh, src]) => {
+    if (role === "patient" || !src) return;
+    const a = Math.atan2(y, x), hw = ow / 2;
+    const [x1, y1] = S2(x + hw * Math.sin(a), y - hw * Math.cos(a)), [x2, y2] = S2(x - hw * Math.sin(a), y + hw * Math.cos(a));
+    g.strokeStyle = g.fillStyle = label === "person" ? COL.person : COL.cam; g.lineWidth = 3;
+    g.setLineDash(src === "lidar" ? [] : [3, 3]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
+    g.fillText(label, Math.min(x1, x2), Math.min(y1, y2) - 3);
+  });
+  // corridor being followed
+  if (P.corridor) {
+    const [hd, L] = P.corridor, hw = P.half_width || 150, c = Math.cos(hd * Math.PI / 180), s = Math.sin(hd * Math.PI / 180);
+    const pts = [[-s * hw, c * hw], [L * c - s * hw, L * s + c * hw], [L * c + s * hw, L * s - c * hw], [s * hw, -c * hw]].map(([x, y]) => S2(x, y));
+    g.strokeStyle = "#35d0e0"; g.lineWidth = 1.5; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke();
+  }
+  // A* path
+  if (P.path && P.path.length > 1) {
+    g.strokeStyle = "#35d0e0"; g.lineWidth = 2.5; g.setLineDash([6, 4]); g.beginPath();
+    P.path.forEach(([x, y], i) => { const [px, py] = S2(x, y); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); g.setLineDash([]);
+  }
+  // patient estimate / direction
+  if (P.goal_rel != null) {
+    const [x, y] = dir(P.goal_rel, range);
+    g.strokeStyle = "#e85ce877"; g.setLineDash([3, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
+  }
+  if (P.person_rel) {
+    const [px, py] = S2(P.person_rel[0], P.person_rel[1]);
+    g.fillStyle = "#e85ce8"; g.beginPath(); g.arc(px, py, 7, 0, 2 * Math.PI); g.fill();
+    g.fillText(P.returning ? "dispenser" : "patient", px + 9, py + 4);
+  }
+  const U = S.uwb || {};
+  if (U.rel) {                                         // the UWB tag itself, whatever the camera says
+    const [px, py] = S2(U.rel[0], U.rel[1]);
+    g.strokeStyle = "#ffd23c"; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 11, 0, 2 * Math.PI); g.stroke();
+    g.fillStyle = "#ffd23c"; g.fillText("tag", px + 13, py - 7);
+  }
+  // robot body
+  g.fillStyle = "#35d0e0"; g.strokeStyle = "#0f1216"; g.lineWidth = 1.5;
+  const body = [[110, -90], [110, 90], [-90, 90], [-90, -90]].map(([x, y]) => S2(x, y));
+  g.beginPath(); body.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = "#0f1216"; g.beginPath(); const [nx, ny] = S2(95, 0); g.arc(nx, ny, 3, 0, 2 * Math.PI); g.fill();
+}
+
+// The same map in perspective.  The lidar measures one level (its own height) and
+// the camera one direction per thing, so heights are drawn as far as they are
+// known: lidar returns as low walls up to the lidar's level, recognised things as
+// boxes as tall as they look in the picture.
+function renderRadar3d(cfg, P) {
+  const [g, w, h] = setupCanvas($("radar"));
+  const rad = Math.PI / 180, range = 3500;
+  const LZ = cfg.LIDAR_HEIGHT_MM || 170, CZ = cfg.CAMERA_HEIGHT_MM || 100;
+  // the viewer circles a point on the floor a metre ahead of the robot
+  const T = [1000, 0, 250], ca = Math.cos(view.az * rad), sa = Math.sin(view.az * rad);
+  const ce = Math.cos(view.el * rad), se = Math.sin(view.el * rad);
+  const E = [T[0] - view.dist * ce * ca, T[1] - view.dist * ce * sa, T[2] + view.dist * se];
+  const f = [ce * ca, ce * sa, -se], r = [sa, -ca, 0];                       // forward, right
+  const u = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]];           // up = right x forward
+  const F = Math.min(w, h * 1.6) * 1.2;
+  const pr = (x, y, z) => {
+    const dx = x - E[0], dy = y - E[1], dz = z - E[2], zc = dx * f[0] + dy * f[1] + dz * f[2];
+    if (zc < 80) return null;
+    return [w / 2 + F * (dx * r[0] + dy * r[1]) / zc, h * 0.56 - F * (dx * u[0] + dy * u[1] + dz * u[2]) / zc, zc];
+  };
+  const trace = (pts, close) => {
+    let n = 0; g.beginPath();
+    pts.forEach(p => { if (p) { n++ ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } });
+    if (close) g.closePath();
+    return n > 1;
+  };
+  const seg = (a, b, col, lw, dash) => {
+    g.strokeStyle = col; g.lineWidth = lw || 1; g.setLineDash(dash || []);
+    if (trace([pr(a[0], a[1], a[2] || 0), pr(b[0], b[1], b[2] || 0)])) g.stroke();
+    g.setLineDash([]);
+  };
+  const depth = pts => pts.reduce((a, p) => a + p[2], 0) / pts.length;
+  const items = [];                                    // drawn far to near
+  const add = (z, draw) => items.push({ z, draw });
+
+  // ---- the floor
+  const ring = (rr, n = 72) => Array.from({ length: n + 1 }, (_, i) => pr(rr * Math.cos(i * 2 * Math.PI / n), rr * Math.sin(i * 2 * Math.PI / n), 0));
+  g.fillStyle = "#12161c"; if (trace(ring(range), true)) g.fill();
+  g.font = "10px system-ui";
+  for (let rr = 500; rr <= range; rr += 500) {
+    g.strokeStyle = rr % 1000 ? "#1e252e" : "#2c3541"; g.lineWidth = 1; if (trace(ring(rr))) g.stroke();
+    const p = rr % 1000 ? null : pr(rr, 0, 0);
+    if (p) { g.fillStyle = "#5b6573"; g.fillText(rr / 1000 + " m", p[0] + 4, p[1] - 3); }
+  }
+  seg([0, 0], [range, 0], "#2c3541");
+  const hf = (cfg.CAMERA_HFOV || 54) / 2;             // what the camera can see
+  [hf, -hf].forEach(a => seg([0, 0], [range * Math.cos(a * rad), range * Math.sin(a * rad)], COL.cam + "33"));
+  const sc = P.scan;                                   // last gap scan
+  if (sc && S.t - sc.t < 20) sc.bins.forEach(([a, mm]) => {
+    const d = Math.min(mm || 0, range), b = (sc.center_rel + a) * rad;
+    seg([0, 0], [d * Math.cos(b), d * Math.sin(b)], a === sc.chosen ? "#3ecf6e" : "#ffffff26", a === sc.chosen ? 3 : 1);
+  });
+  const Tf = S.tof || {};                              // distance beam
+  if (Tf.mm != null) {
+    const mm = Math.min(Tf.mm, range), half = cfg.TOF_HALF_FOV || 12.5, fan = [pr(90, 0, 0)];
+    const col = P.person_ahead ? "232,92,232" : Tf.mm < cfg.STOP_MM ? "240,87,79" : Tf.mm < cfg.SLOW_MM ? "245,179,53" : "62,207,110";
+    for (let a = -half; a <= half + 0.01; a += 2.5) fan.push(pr(90 + mm * Math.cos(a * rad), mm * Math.sin(a * rad), 0));
+    g.fillStyle = `rgba(${col},0.16)`; if (trace(fan, true)) g.fill();
+  }
+  if (P.corridor) {                                    // corridor being followed
+    const [hd, L] = P.corridor, hw = P.half_width || 150, c = Math.cos(hd * rad), s = Math.sin(hd * rad);
+    const pts = [[-s * hw, c * hw], [L * c - s * hw, L * s + c * hw], [L * c + s * hw, L * s - c * hw], [s * hw, -c * hw]].map(([x, y]) => pr(x, y, 0));
+    g.strokeStyle = COL.path; g.lineWidth = 1.5; g.fillStyle = COL.path + "14"; if (trace(pts, true)) { g.fill(); g.stroke(); }
+  }
+  if (P.goal_rel != null) seg([0, 0], [range * Math.cos(P.goal_rel * rad), range * Math.sin(P.goal_rel * rad)], COL.patient + "77", 1.5, [3, 5]);
+  if (P.path && P.path.length > 1) {                   // the planned path, re-planned as things change
+    g.strokeStyle = COL.path; g.lineWidth = 3; g.setLineDash([7, 5]);
+    if (trace(P.path.map(([x, y]) => pr(x, y, 0)))) g.stroke();
+    g.setLineDash([]);
+  }
+
+  // ---- things standing on it
+  const pin = (x, y, z, col, size) => {
+    const a = pr(x, y, 0), b = pr(x, y, z);
+    if (a && b) add(b[2], () => {
+      g.strokeStyle = col + "55"; g.lineWidth = 1; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      g.fillStyle = col; g.fillRect(b[0] - size / 2, b[1] - size / 2, size, size);
+    });
+  };
+  const box = (x, y, across, deep, z0, z1, yawDeg, col, solid, label) => {
+    const c = Math.cos(yawDeg * rad), s = Math.sin(yawDeg * rad);
+    const cor = [[-deep / 2, -across / 2], [deep / 2, -across / 2], [deep / 2, across / 2], [-deep / 2, across / 2]]
+      .map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]);
+    const lo = cor.map(([a, b]) => pr(a, b, z0)), hi = cor.map(([a, b]) => pr(a, b, z1));
+    if (!lo.every(Boolean) || !hi.every(Boolean)) return;
+    add(depth(lo.concat(hi)), () => {
+      const faces = [0, 1, 2, 3].map(k => [lo[k], lo[(k + 1) % 4], hi[(k + 1) % 4], hi[k]]).concat([hi]);
+      faces.sort((A, B) => depth(B) - depth(A));
+      g.lineWidth = 1.5; g.strokeStyle = col; g.fillStyle = col + (solid ? "30" : "12"); g.setLineDash(solid ? [] : [4, 4]);
+      faces.forEach(fc => { trace(fc, true); g.fill(); g.stroke(); });
+      g.setLineDash([]);
+      if (label) {
+        g.fillStyle = col; g.font = "11px system-ui";
+        g.fillText(label, depth(hi.map(p => [0, 0, p[0]])) - g.measureText(label).width / 2, Math.min(...hi.map(p => p[1])) - 5);
+      }
+    });
+  };
+  // remembered: lidar at the lidar's level, the distance sensor at its own
+  (P.map || []).forEach(([x, y, src]) => src ? pin(x, y, LZ, COL.lidarOld, 2.5) : pin(x, y, CZ, COL.tof, 3.5));
+  // what the lidar sees right now: neighbouring returns joined into low walls
+  const Ld = S.lidar || {}, mnt = Ld.mount || {}, mx = mnt.x || 0, my = mnt.y || 0;
+  const lp = (Ld.points || []).slice().sort((a, b) => Math.atan2(a[1] - my, a[0] - mx) - Math.atan2(b[1] - my, b[0] - mx));
+  const lc = Ld.steering ? COL.lidar : COL.lidar + "77";
+  lp.forEach((a, i) => {
+    const b = lp[(i + 1) % lp.length];
+    if (lp.length > 2 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 170) {
+      const q = [pr(a[0], a[1], 0), pr(b[0], b[1], 0), pr(b[0], b[1], LZ), pr(a[0], a[1], LZ)];
+      if (q.every(Boolean)) add(depth(q), () => {
+        g.fillStyle = COL.lidar + "33"; trace(q, true); g.fill();
+        g.strokeStyle = lc; g.lineWidth = 2; g.beginPath(); g.moveTo(q[3][0], q[3][1]); g.lineTo(q[2][0], q[2][1]); g.stroke();
+      });
+    }
+    pin(a[0], a[1], LZ, lc, 3);
+  });
+  // what the camera recognised: as wide and as tall as it looks, at the distance the lidar measured
+  (S.objects || []).forEach(([label, role, conf, x, y, ow, oh, src]) => {
+    if (role === "patient" && P.person_rel && !P.returning) return;    // drawn below
+    const col = label === "person" ? COL.person : COL.cam, tag = `${label} ${Math.round(conf * 100)}%`;
+    if (!src) {                                        // direction known, distance not
+      seg([0, 0], [x, y], col + "55", 1, [2, 6]);
+      const t = pr(x, y, 250);
+      if (t) add(t[2], () => { g.fillStyle = col + "aa"; g.font = "11px system-ui"; g.fillText(tag + " ?", t[0] + 4, t[1]); });
+      return;
+    }
+    box(x, y, ow, Math.min(ow, 350), 0, oh, Math.atan2(y, x) / rad, col, src === "lidar", tag + (src === "lidar" ? "" : " ~"));
+  });
+  // the dispenser seen by the camera (its printed marker)
+  const MK = S.marker || {};
+  if (MK.seen) {
+    const d = MK.dist_mm + 100, b = MK.bearing * rad, mx = d * Math.cos(b), my = d * Math.sin(b);
+    box(mx + 150, my, 300, 300, 0, 450, MK.bearing, "#ffffff", true, "dispenser · camera · " + fmt(MK.dist_mm / 1000, 2, " m"));
+  }
+  // the dispenser (dock): the start mark, always shown once the robot has left it
+  if (!MK.seen && P.home_rel && Math.hypot(P.home_rel[0], P.home_rel[1]) > 350) {
+    const [hx, hy] = P.home_rel, hp = pr(hx, hy, 0);
+    box(hx, hy, 300, 300, 0, 450, Math.atan2(hy, hx) / rad, "#ffffff", true, null);
+    if (hp) add(hp[2] - 1, () => {
+      const lab = "dispenser · " + fmt(Math.hypot(hx, hy) / 1000, 1, " m");
+      g.fillStyle = COL.path; g.beginPath(); g.arc(hp[0], hp[1], Math.max(4, F * 90 / hp[2]), 0, 2 * Math.PI); g.fill();
+      g.font = "bold 12px system-ui"; g.fillText(lab, hp[0] - g.measureText(lab).width / 2, hp[1] - 12);
+    });
+  }
+  // the patient, where the robot is heading
+  if (P.person_rel && !P.returning) {
+    const [px, py] = P.person_rel, o = (S.objects || []).find(v => v[1] === "patient");
+    const tall = o ? Math.max(o[6], 900) : 1500, wide = o ? Math.min(Math.max(o[5], 300), 600) : 420;
+    const lab = "patient · " + fmt(Math.hypot(px, py) / 1000, 1, " m") + (P.goal_src ? " · " + P.goal_src : "");
+    box(px, py, wide, wide * 0.55, 0, tall - 230, Math.atan2(py, px) / rad, COL.patient, true, null);
+    const hd = pr(px, py, tall - 110);
+    if (hd) add(hd[2] - 1, () => {
+      const rr = Math.max(3, F * 110 / hd[2]);
+      g.fillStyle = COL.patient; g.beginPath(); g.arc(hd[0], hd[1], rr, 0, 2 * Math.PI); g.fill();
+      g.font = "bold 12px system-ui"; g.fillText(lab, hd[0] - g.measureText(lab).width / 2, hd[1] - rr - 6);
+    });
+  }
+  if ((S.uwb || {}).rel) pin(S.uwb.rel[0], S.uwb.rel[1], 1100, "#ffd23c", 8);   // the UWB tag itself
+  // the robot: body, the lidar on top, a dot where the camera looks out
+  box(10, 0, 180, 200, 15, 110, 0, COL.path, true, null);
+  box(mx, my, 72, 72, 110, LZ + 18, 0, COL.lidar, true, null);
+  const nose = pr(112, 0, CZ);
+  if (nose) add(nose[2] - 60, () => { g.fillStyle = "#0f1216"; g.beginPath(); g.arc(nose[0], nose[1], Math.max(2, F * 16 / nose[2]), 0, 2 * Math.PI); g.fill(); });
+
+  items.sort((a, b) => b.z - a.z).forEach(it => it.draw());
+  g.fillStyle = "#5b6573"; g.font = "10px system-ui"; g.fillText("drag to turn · wheel or + − to zoom · double-click to reset", 6, h - 6);
+}
+
+(function () {                                         // turning and zooming the 3-D view
+  const c = $("radar"); let drag = null;
+  c.addEventListener("pointerdown", e => { if (!view.on) return; drag = [e.clientX, e.clientY, view.az, view.el]; c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", e => {
+    if (!drag) return;
+    view.az = drag[2] - (e.clientX - drag[0]) * 0.4;
+    view.el = Math.max(6, Math.min(88, drag[3] + (e.clientY - drag[1]) * 0.3));
+    redrawMap();
+  });
+  const end = () => { if (drag) { drag = null; saveView(); } };
+  c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+  c.addEventListener("wheel", e => { if (!view.on) return; e.preventDefault(); zoomView(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
+  c.addEventListener("dblclick", () => { if (view.on) resetView(); });
+})();
+
+function renderTrail(P) {
+  const [g, w, h] = setupCanvas($("trail"));
+  const pose = S.pose || {}, tr = (pose.trail || []).concat([[pose.x || 0, pose.y || 0]]);
+  let person = null;
+  if (P.person_rel) {
+    const t = (pose.yaw || 0) * Math.PI / 180, [rx, ry] = P.person_rel;
+    person = [pose.x + rx * Math.cos(t) - ry * Math.sin(t), pose.y + rx * Math.sin(t) + ry * Math.cos(t)];
+  }
+  const U = S.uwb || {}, anchors = Object.entries(U.anchors_map || {}), spots = (U.survey || {}).spots || [];
+  const all = tr.concat(person ? [person] : []).concat([[0, 0]]).concat(anchors.map(a => a[1])).concat(spots)
+    .concat(U.map_xy ? [U.map_xy] : []);
+  let x0 = Math.min(...all.map(p => p[0])) - 400, x1 = Math.max(...all.map(p => p[0])) + 400;
+  let y0 = Math.min(...all.map(p => p[1])) - 400, y1 = Math.max(...all.map(p => p[1])) + 400;
+  const k = Math.min(w / (y1 - y0), h / (x1 - x0));
+  const P2 = (x, y) => [w / 2 - (y - (y0 + y1) / 2) * k, h / 2 - (x - (x0 + x1) / 2) * k];   // start heading = up
+  g.strokeStyle = "#232a33"; g.lineWidth = 1;
+  const step = 500;
+  for (let x = Math.ceil(x0 / step) * step; x < x1; x += step) { const [, py] = P2(x, 0); g.beginPath(); g.moveTo(0, py); g.lineTo(w, py); g.stroke(); }
+  for (let y = Math.ceil(y0 / step) * step; y < y1; y += step) { const [px] = P2(0, y); g.beginPath(); g.moveTo(px, 0); g.lineTo(px, h); g.stroke(); }
+  g.strokeStyle = "#35d0e0"; g.lineWidth = 2; g.beginPath();
+  tr.forEach(([x, y], i) => { const [px, py] = P2(x, y); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke();
+  const [sx, sy] = P2(0, 0); g.fillStyle = "#8b95a3"; g.beginPath(); g.arc(sx, sy, 4, 0, 2 * Math.PI); g.fill();
+  g.font = "10px system-ui"; g.fillText("start (dispenser)", sx + 7, sy + 3);
+  if (person && !P.returning) { const [px, py] = P2(person[0], person[1]); g.fillStyle = "#e85ce8"; g.beginPath(); g.arc(px, py, 6, 0, 2 * Math.PI); g.fill(); }
+  // UWB: the anchors (squares), the spots stood on to find them (dots) and the tag (ring)
+  g.fillStyle = "#ffd23c"; g.strokeStyle = "#ffd23c"; g.lineWidth = 2;
+  anchors.forEach(([k, [ax, ay]]) => { const [px, py] = P2(ax, ay); g.fillRect(px - 4, py - 4, 8, 8); g.fillText(k, px + 7, py + 3); });
+  spots.forEach(([x, y]) => { const [px, py] = P2(x, y); g.beginPath(); g.arc(px, py, 2.5, 0, 2 * Math.PI); g.fill(); });
+  if (U.map_xy) { const [px, py] = P2(U.map_xy[0], U.map_xy[1]); g.beginPath(); g.arc(px, py, 8, 0, 2 * Math.PI); g.stroke(); g.fillText("tag", px + 10, py - 6); }
+  const [rx, ry] = P2(pose.x || 0, pose.y || 0), t = (pose.yaw || 0) * Math.PI / 180;
+  g.save(); g.translate(rx, ry); g.rotate(-t); g.fillStyle = "#fff";
+  g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 6); g.lineTo(-6, 6); g.closePath(); g.fill(); g.restore();
+  g.fillStyle = "#5b6573"; g.font = "10px system-ui"; g.fillText("grid 0.5 m · start heading = up", 4, h - 4);
+  $("poseInfo").textContent = `x ${fmt(pose.x)} mm · y ${fmt(pose.y)} mm · driven ${fmt((pose.odo || 0) / 1000, 2)} m · encoders ${(S.enc || []).join(" / ")}`;
+}
+
+function renderDets() {
+  const D = S.detector || {}, rows = (D.dets || []).slice().sort((a, b) => b.conf - a.conf);
+  const color = { patient: "var(--green)", person: "#a6e3b6", obstacle: "var(--orange)", other: "var(--muted)" };
+  $("dets").innerHTML = rows.length ? rows.map(d =>
+    `<tr style="color:${color[d.role]}"><td>${d.label}</td><td>${Math.round(d.conf * 100)}%</td><td>${signed(d.bearing, 0, "°")}</td><td>${d.dist_mm ? fmt(d.dist_mm / 1000, 2, " m") : "–"}</td><td>${d.role}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">nothing detected</td></tr>`;
+  $("detInfo").textContent = D.ok ? `${D.backend || ""} · ${fmt(D.fps, 2)} frames/s · ${fmt(D.infer_ms)} ms per frame · boxes ${fmt(D.age, 1)} s old` + (D.note ? " · " + D.note : "") + (D.error ? " · " + D.error : "") : ("detector not running " + (D.error || ""));
+}
+
+function renderSys() {
+  const C = S.camera || {}, P = S.planner || {};
+  const rows = [
+    ["camera", (C.ok ? `${fmt(C.fps, 0)} fps · ${(C.size || []).join("×")}` : "no frames " + (C.error || "")) +
+      (C.source ? ` · ${C.source}, ${fmt(C.hfov, 1)}° wide` : "") + (C.note ? ` (${C.note})` : "")],
+    ["control loop", fmt(S.loop_hz, 1, " Hz")],
+    ["CPU temp", S.temp_c ? `${fmt(S.temp_c, 1)} °C` + (S.temp_c >= 80 ? " (HOT - Pi slows down)" : S.temp_c >= 70 ? " (warm)" : "") : "–"],
+    ["Pi power", S.undervolt ? "UNDER-VOLTAGE - motors locked" : "OK"],
+    ["wheel cmd", (S.cmd || []).join(" / ") + " °/s"],
+    ["planner cmd", `${fmt(P.v)} mm/s · ${fmt(P.w, 1)} °/s`],
+    ["avoid count", P.avoid_count != null ? P.avoid_count : "–"],
+    ["uptime", fmt(S.uptime, 0, " s")],
+    ["run log", S.log_file || "–"],
+  ];
+  $("sys").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${escapeHtml(v)}</div>`).join("");
+  const errs = Object.entries(S.errors || {});
+  $("errs").textContent = errs.map(([k, v]) => k + ": " + v).join("\n");
+}
+
+// manual drive: hold buttons / arrow keys
+let held = null;
+function manualTick() { if (held) send({ action: "manual", v: held[0], w: held[1] }); }
+setInterval(manualTick, 200);
+document.querySelectorAll(".pad button[data-v]").forEach(b => {
+  const down = e => { e.preventDefault(); held = [+b.dataset.v, +b.dataset.w]; manualTick(); };
+  const up = () => { held = null; };
+  b.addEventListener("pointerdown", down); b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up);
+});
+const KEYS = { ArrowUp: [90, 0], ArrowDown: [-70, 0], ArrowLeft: [0, 60], ArrowRight: [0, -60] };
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "")) { e.preventDefault(); send({ action: "stop" }); }
+  if (KEYS[e.key]) { e.preventDefault(); held = KEYS[e.key]; }
+});
+document.addEventListener("keyup", e => { if (KEYS[e.key]) held = null; });
+$("video").addEventListener("error", () => {
+  $("noVideo").style.display = "flex";
+  $("video").style.visibility = "hidden";             // no broken-image icon
+  setTimeout(() => { $("video").src = "/video?" + Date.now(); }, 2000);
+});
+$("video").addEventListener("load", () => { $("noVideo").style.display = "none"; $("video").style.visibility = "visible"; });
+poll();
+</script>
+</body>
+</html>

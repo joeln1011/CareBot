@@ -1,0 +1,20 @@
+# Start CareBot when the Pi boots.
+# Install (once):
+#   sudo cp carebot.service /etc/systemd/system/
+#   sudo systemctl enable --now carebot
+# Watch what it says:   journalctl -u carebot -f
+# Stop it (e.g. to run a test script):   sudo systemctl stop carebot
+[Unit]
+Description=CareBot delivery robot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/carebotdispenser
+ExecStart=/usr/bin/python3 /home/pi/carebotdispenser/carebot.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
